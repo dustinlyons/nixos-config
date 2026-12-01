@@ -260,6 +260,10 @@ in
           # traffic); buffering them in nginx stalls those endpoints.
           proxy_request_buffering off;
           proxy_read_timeout 90s;
+
+          # Host carries no port, so without this Jenkins redirects (e.g.
+          # after Build Now) to https://jenkins.dlyons.dev/... on 443.
+          proxy_set_header X-Forwarded-Port $server_port;
         '';
       };
     };
