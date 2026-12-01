@@ -211,6 +211,16 @@ in
   # is left alone.
   systemd.services.jenkins.serviceConfig.PrivateUsers = lib.mkForce false;
 
+  # The upstream unit sets no Restart=, so a crashed controller stays down
+  # until someone notices. Restart it 10 seconds after a failure; a clean
+  # `systemctl stop` is not a failure and is left alone. At one attempt every
+  # 10s, systemd's default start limit (5 starts in 10s) is never reached, so
+  # it keeps retrying.
+  systemd.services.jenkins.serviceConfig = {
+    Restart = "on-failure";
+    RestartSec = "10s";
+  };
+
   # Public :80 — ACME http-01 challenge only. No TLS, no proxy: any path other
   # than /.well-known/acme-challenge/ falls through to nginx's 404. This is
   # the one part of this service the internet is meant to reach.
