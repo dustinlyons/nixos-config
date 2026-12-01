@@ -94,6 +94,15 @@ in
 
   swapDevices = [ ];
 
+  # Compressed swap in RAM, so memory pressure slows things down instead of
+  # the OOM killer immediately taking out Chrome. 50% of 64 GB holds ~60-90 GB
+  # of compressed pages at zstd ratios.
+  zramSwap = {
+    enable = true;
+    algorithm = "zstd";
+    memoryPercent = 50;
+  };
+
   # Hardware platform
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   
@@ -402,6 +411,10 @@ in
   # Increase inotify watch limit to prevent warnings
   boot.kernel.sysctl = {
     "fs.inotify.max_user_watches" = 1048576;
+    # zram tuning: swapping to RAM is cheap, so prefer it over dropping page
+    # cache, and don't read ahead (no seek cost to amortize).
+    "vm.swappiness" = 180;
+    "vm.page-cluster" = 0;
   };
 
   # Docker
