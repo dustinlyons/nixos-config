@@ -28,6 +28,9 @@ in
     # Kills dev servers left in deleted worktrees and orphaned demo Postgres
     ../../modules/nixos/dev-reaper.nix
 
+    # Nightly restic backup of ~ to Backblaze B2 (skipped until /etc/restic is filled in)
+    ../../modules/nixos/offsite-backup.nix
+
     # Agenix for secrets management - temporarily disabled
     # inputs.agenix.nixosModules.default
   ];
