@@ -40,6 +40,9 @@ in
     # (n8n workflows + database, Home Assistant .storage).
     ../../../modules/nixos/backups.nix
 
+    # sftp-only target for felix's nightly restic backup (/srv/restic/felix)
+    ../../../modules/nixos/restic-target.nix
+
     # agenix for garfield's non-reproducible system secrets
     # (n8n encryption key, GitHub runner registration).
     agenix.nixosModules.default
