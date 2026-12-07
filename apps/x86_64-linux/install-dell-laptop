@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Install `dell-laptop` (or `dell-laptop-vm` with --vm) onto a blank target
+# booted into the NixOS minimal ISO via nixos-anywhere + disko (2 GB /boot,
+# LUKS2 root, encrypted hibernation swap) with pre-provisioned agenix host key.
+#
+# Usage:
+#   nix run .#install-dell-laptop -- [--vm] [--host-key /path/to/ed25519] [--luks-key-file /path/to/key] root@<target-ip>
+
+FLAKE_TARGET="dell-laptop"
+HOST_KEY="${HOME}/.local/state/felix-dr/dell-laptop_ssh_host_ed25519_key"
+LUKS_KEY_FILE=""
+EXTRA_ARGS=()
+TARGET=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --vm)
+      FLAKE_TARGET="dell-laptop-vm"
+      shift
+      ;;
+    --host-key)
+      HOST_KEY="$2"
+      shift 2
+      ;;
+    --luks-key-file)
+      LUKS_KEY_FILE="$2"
+      shift 2
+      ;;
+    -h|--help)
+      sed -n '4,10p' "$0"
+      exit 0
+      ;;
+    --)
+      shift
+      EXTRA_ARGS+=("$@")
+      break
+      ;;
+    -*)
+      EXTRA_ARGS+=("$1")
+      shift
+      ;;
+    *)
+      if [ -z "$TARGET" ]; then
+        TARGET="$1"
+      else
+        EXTRA_ARGS+=("$1")
+      fi
+      shift
+      ;;
+  esac
+done
+
+if [ -z "$TARGET" ]; then
+  echo "Error: missing target (expected e.g. root@192.168.0.50)" >&2
+  exit 1
+fi
+
+TMPDIR_ROOT=$(mktemp -d)
+cleanup() { rm -rf "$TMPDIR_ROOT"; }
+trap cleanup EXIT
+
+# Prepare LUKS passphrase file (no trailing newline) for disko interactive-login LUKS
+if [ -z "$LUKS_KEY_FILE" ]; then
+  LUKS_KEY_FILE="$TMPDIR_ROOT/secret.key"
+  read -r -s -p "Enter new LUKS disk encryption passphrase for ${FLAKE_TARGET}: " p1
+  echo ""
+  read -r -s -p "Confirm LUKS passphrase: " p2
+  echo ""
+  if [ -z "$p1" ] || [ "$p1" != "$p2" ]; then
+    echo "Error: passphrases empty or do not match" >&2
+    exit 1
+  fi
+  printf '%s' "$p1" > "$LUKS_KEY_FILE"
+  chmod 600 "$LUKS_KEY_FILE"
+fi
+
+# Inject pre-provisioned agenix host key so the target decrypts nix-secrets on first boot
+EXTRA_FILES_ARGS=()
+if [ -f "$HOST_KEY" ] && [ -f "${HOST_KEY}.pub" ]; then
+  EXTRA_DIR="$TMPDIR_ROOT/extra-files"
+  install -d -m 755 "$EXTRA_DIR/etc/ssh"
+  install -m 600 "$HOST_KEY" "$EXTRA_DIR/etc/ssh/ssh_host_ed25519_key"
+  install -m 644 "${HOST_KEY}.pub" "$EXTRA_DIR/etc/ssh/ssh_host_ed25519_key.pub"
+  EXTRA_FILES_ARGS+=(--extra-files "$EXTRA_DIR")
+  echo "Injecting pre-provisioned agenix host key from $HOST_KEY"
+else
+  echo "Warning: host key $HOST_KEY not found; agenix secrets will need re-encryption after install" >&2
+fi
+
+echo "Installing .#${FLAKE_TARGET} onto ${TARGET} via nixos-anywhere..."
+exec nix run nixpkgs#nixos-anywhere -- \
+  --flake ".#${FLAKE_TARGET}" \
+  --disk-encryption-keys /tmp/secret.key "$LUKS_KEY_FILE" \
+  "${EXTRA_FILES_ARGS[@]}" \
+  "${EXTRA_ARGS[@]}" \
+  "$TARGET"

@@ -70,7 +70,7 @@
       forAllSystems = f: nixpkgs.lib.genAttrs (linuxSystems ++ darwinSystems) f;
       devShell = system: let pkgs = nixpkgs.legacyPackages.${system}; in {
         default = with pkgs; mkShell {
-          nativeBuildInputs = with pkgs; [ bashInteractive git age age-plugin-yubikey ];
+          nativeBuildInputs = with pkgs; [ bashInteractive git age age-plugin-yubikey nixos-anywhere ];
           shellHook = with pkgs; ''
             export EDITOR=vim
           '';
@@ -95,6 +95,8 @@
         "check-keys" = mkApp "check-keys" system;
         "install" = mkApp "install" system;
         "install-with-secrets" = mkApp "install-with-secrets" system;
+      } // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+        "install-dell-laptop" = mkApp "install-dell-laptop" system;
       };
       mkDarwinApps = system: {
         "apply" = mkApp "apply" system;
@@ -106,6 +108,30 @@
         "check-keys" = mkApp "check-keys" system;
         "rollback" = mkApp "rollback" system;
       };
+      mkNixosHost = { system ? "x86_64-linux", hostModule }:
+        nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = inputs // { inherit user; };
+          modules = [
+            disko.nixosModules.disko
+            chaotic.nixosModules.default
+            home-manager.nixosModules.home-manager
+            {
+              home-manager = {
+                sharedModules = [ plasma-manager.homeModules.plasma-manager ];
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                # Move a pre-existing dotfile aside rather than aborting the
+                # whole switch when home-manager wants to write over it.
+                backupFileExtension = "hm-bak";
+                users.${user} = { config, pkgs, lib, ... }:
+                  import ./modules/nixos/home-manager.nix { inherit config pkgs lib inputs; };
+              };
+            }
+            hostModule
+          ];
+        };
+      felixHost = mkNixosHost { hostModule = ./hosts/nixos/felix; };
     in
     {
       templates = {
@@ -144,54 +170,19 @@
           ];
         }
       );
-      nixosConfigurations = 
-        # Platform-based configurations (current behavior)
-        nixpkgs.lib.genAttrs linuxSystems (system:
-          nixpkgs.lib.nixosSystem {
-            inherit system;
-            specialArgs = inputs // { inherit user; };
-            modules = [
-              disko.nixosModules.disko
-              chaotic.nixosModules.default
-              home-manager.nixosModules.home-manager {
-                home-manager = {
-                  sharedModules = [ plasma-manager.homeModules.plasma-manager ]; 
-                  useGlobalPkgs = true;
-                  useUserPackages = true;
-                  # Move a pre-existing dotfile aside rather than aborting the
-                  # whole switch when home-manager wants to write over it.
-                  backupFileExtension = "hm-bak";
-                  users.${user} = { config, pkgs, lib, ... }:
-                    import ./modules/nixos/home-manager.nix { inherit config pkgs lib inputs; };
-                };
-              }
-              ./hosts/nixos
-            ];
-          }
-        )
-        
-        // # Named host configurations
-        
-        {
-          garfield = nixpkgs.lib.nixosSystem {
-            system = "x86_64-linux";
-            specialArgs = inputs // { inherit user; };
-            modules = [
-              disko.nixosModules.disko
-              chaotic.nixosModules.default
-              home-manager.nixosModules.home-manager {
-                home-manager = {
-                  sharedModules = [ plasma-manager.homeModules.plasma-manager ];
-                  useGlobalPkgs = true;
-                  useUserPackages = true;
-                  backupFileExtension = "hm-bak";
-                  users.${user} = { config, pkgs, lib, ... }:
-                    import ./modules/nixos/home-manager.nix { inherit config pkgs lib inputs; };
-                };
-              }
-              ./hosts/nixos/garfield
-            ];
-          };
+      nixosConfigurations = {
+        # Named host configurations
+        felix = felixHost;
+        dell-laptop = mkNixosHost { hostModule = ./hosts/nixos/dell-laptop; };
+        dell-laptop-vm = mkNixosHost { hostModule = ./hosts/nixos/dell-laptop/vm.nix; };
+        garfield = mkNixosHost { hostModule = ./hosts/nixos/garfield; };
+
+        # Legacy platform-keyed aliases (kept for scripts/docs targeting .#x86_64-linux)
+        x86_64-linux = felixHost;
+        aarch64-linux = mkNixosHost {
+          system = "aarch64-linux";
+          hostModule = ./hosts/nixos/dell-laptop;
         };
+      };
     };
 }

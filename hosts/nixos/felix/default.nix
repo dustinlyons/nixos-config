@@ -1,0 +1,143 @@
+{ config, lib, pkgs, user, ... }:
+
+# Primary desktop workstation (`felix`): AM5 / RX 9070 / PG278Q monitor,
+# Windows dual-boot mount, Steam/WoW gaming, always-on Conductly/Atlas dev
+# services, lead scraper, and nightly restic backups to garfield + B2.
+{
+  imports = [
+    ../../../modules/nixos/workstation.nix
+
+    # Always-on dev environments in tmux on login
+    ../../../modules/nixos/systemd.nix
+
+    # WoW chat-log watcher & WoW tooling
+    ../../../modules/nixos/wow-chat-watch.nix
+    ../../../modules/nixos/wow.nix
+
+    # Lead pipeline (~/src/scraper): Postgres + the `leads` user service
+    ../../../modules/nixos/leads.nix
+
+    # Meshy -> Blender -> Unity pipeline: Unity Hub + Unity CLI + nix-ld + Blender
+    ../../../modules/nixos/game-dev.nix
+
+    # Nightly restic backups of ~ to garfield and Backblaze B2, with database
+    # dumps, freshness checks and a monthly restore test
+    ../../../modules/nixos/offsite-backup.nix
+  ];
+
+  networking.hostName = "felix";
+
+  # Cider is served from garfield's LAN AppImage host; opt-in on LAN workstations.
+  workstation.cider.enable = true;
+
+  # Hardware & boot configuration for felix
+  boot = {
+    loader.systemd-boot = {
+      configurationLimit = 1; # ESP is only 96M -- can't fit more than one generation (~41M each)
+      # Nov 2026: three hard resets in one day with nothing in the journal; keep memtest ready.
+      memtest86.enable = true;
+    };
+
+    initrd.availableKernelModules = [ "nvme" "xhci_pci" "ahci" "usb_storage" "usbhid" "sd_mod" ];
+    initrd.kernelModules = [ ];
+    # ntsync: kernel NT sync primitives; Proton uses /dev/ntsync when present
+    kernelModules = [ "kvm-amd" "uinput" "ntsync" ];
+    kernelParams = [
+      # Essential parameters for ASUS PG278Q monitor with RX 9070 GPU
+      "amdgpu.dc=1"                           # Force display core (required for RDNA 4 GPUs)
+      "drm.edid_firmware=DP-2:edid/PG278Q.bin" # Force EDID for ASUS PG278Q monitor
+      "video=DP-2:2560x1440@60e"              # Force CVT timing to ensure proper display
+      # GPU stability parameters
+      "amdgpu.gpu_recovery=1"                 # Enable GPU recovery after timeouts
+      "amdgpu.runpm=0"                        # Disable runtime power management for stability
+    ];
+  };
+
+  fileSystems = {
+    "/" = {
+      device = "/dev/disk/by-uuid/27bb6e75-80f8-4072-8974-83f5a45cbe48";
+      fsType = "ext4";
+    };
+
+    "/boot" = {
+      device = "/dev/disk/by-uuid/8AC5-E75B";
+      fsType = "vfat";
+      options = [ "fmask=0077" "dmask=0077" ];
+    };
+
+    # Windows partition mount
+    "/mnt/windows" = {
+      device = "/dev/nvme0n1p3";
+      fsType = "ntfs-3g";
+      options = [
+        "defaults"
+        "uid=1000"
+        "gid=100"
+        "umask=0022"
+        "nofail"
+      ];
+    };
+  };
+
+  swapDevices = [ ];
+
+  hardware = {
+    # BIOS 3072 ships microcode 0x0a601209; load AMD's current microcode early from initrd.
+    cpu.amd.updateMicrocode = true;
+    # Log machine-check / memory-controller errors to a persistent sqlite db (ras-mc-ctl --errors).
+    rasdaemon.enable = true;
+
+    # Xbox One / Series X|S controllers, incl. the Xbox Wireless Adapter dongle.
+    xone.enable = true;
+
+    # Custom EDID firmware for ASUS PG278Q ROG Swift
+    firmware = with pkgs; [
+      (runCommand "pg278q-edid" { } ''
+        mkdir -p $out/lib/firmware/edid
+        cp ${../firmware/edid/PG278Q.bin} $out/lib/firmware/edid/PG278Q.bin
+        cp ${../firmware/edid/PG278Q.bin} $out/lib/firmware/edid/DP-2.bin
+      '')
+    ];
+  };
+
+  services.xserver.videoDrivers = [ "amdgpu" ];
+
+  services.displayManager.autoLogin = {
+    enable = true;
+    user = user;
+  };
+
+  # Gaming support
+  programs = {
+    steam = {
+      enable = true;
+      remotePlay.openFirewall = true;
+      dedicatedServer.openFirewall = true;
+      # GE-Proton 11-7+ fixes Warcraft III's false "check your VPN" login error.
+      extraCompatPackages = [ pkgs.proton-ge-bin ];
+    };
+    gamemode.enable = true;
+  };
+
+  # Let the logged-in user open /dev/ntsync (root-only by default)
+  services.udev.extraRules = ''
+    KERNEL=="ntsync", MODE="0660", TAG+="uaccess"
+  '';
+
+  # Host-specific firewall rules (appended to workstation.nix baseline)
+  networking.firewall = {
+    extraCommands = lib.mkAfter ''
+      # Atlas webhook receiver (systemd.nix binds it to 0.0.0.0:8788).
+      # garfield's nginx is the only legitimate caller (hooks-proxy.nix) on the server VLAN.
+      iptables -A nixos-fw -p tcp --dport 8788 -s 10.0.10.0/24 -j nixos-fw-accept
+    '';
+    extraStopCommands = lib.mkAfter ''
+      iptables -D nixos-fw -p tcp --dport 8788 -s 10.0.10.0/24 -j nixos-fw-accept 2>/dev/null || true
+    '';
+  };
+
+  # Symlink for Windows partition access
+  systemd.tmpfiles.rules = [
+    "L+ /home/${user}/windows - - - - /mnt/windows"
+  ];
+}

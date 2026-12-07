@@ -26,27 +26,35 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# If host is specified, use it directly
+# If host is specified, use it directly; otherwise match the running hostname
+# against known named hosts before falling back to the architecture alias.
 if [ -n "$HOST" ]; then
   FLAKE_TARGET="$HOST"
   echo -e "${YELLOW}Building for named host: $HOST${NC}"
 else
-  # Default behavior: detect system architecture
-  SYSTEM=$(uname -m)
-  
-  case "$SYSTEM" in
-    x86_64)
-      FLAKE_TARGET="x86_64-linux"
-      ;;
-    aarch64)
-      FLAKE_TARGET="aarch64-linux"
+  CURRENT_HOST=$(hostname 2>/dev/null || true)
+  case "$CURRENT_HOST" in
+    felix|dell-laptop|garfield)
+      FLAKE_TARGET="$CURRENT_HOST"
+      echo -e "${YELLOW}Building for detected host: $FLAKE_TARGET${NC}"
       ;;
     *)
-      echo -e "${RED}Unsupported architecture: $SYSTEM${NC}"
-      exit 1
+      SYSTEM=$(uname -m)
+      case "$SYSTEM" in
+        x86_64)
+          FLAKE_TARGET="x86_64-linux"
+          ;;
+        aarch64)
+          FLAKE_TARGET="aarch64-linux"
+          ;;
+        *)
+          echo -e "${RED}Unsupported architecture: $SYSTEM${NC}"
+          exit 1
+          ;;
+      esac
+      echo -e "${YELLOW}Building for platform: $FLAKE_TARGET${NC}"
       ;;
   esac
-  echo -e "${YELLOW}Building for platform: $FLAKE_TARGET${NC}"
 fi
 
 echo -e "${YELLOW}Starting...${NC}"
