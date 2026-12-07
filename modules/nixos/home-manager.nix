@@ -235,12 +235,12 @@ in
         "shot-copy" = {
           name = "Screenshot to Clipboard";
           key = "Meta+Shift+S";
-          command = "shot-copy";
+          command = "shot copy";
         };
         "shot-save" = {
           name = "Screenshot and Save";
           key = "Meta+Ctrl+S";
-          command = "shot-save";
+          command = "shot save";
         };
       };
       
