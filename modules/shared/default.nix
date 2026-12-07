@@ -1,4 +1,4 @@
-{ config, pkgs, claude-code, ... }:
+{ config, pkgs, antigravity-nix, claude-code, ... }:
 
 let
   # NOTE: this pins a *moving* ref (refs/heads/master) by hash, so it goes
@@ -47,6 +47,6 @@ in
                url = "https://github.com/nix-community/emacs-overlay/archive/refs/heads/master.tar.gz";
                sha256 = emacsOverlaySha256;
            }))]
-      ++ [ claude-code.overlays.default ];
+      ++ [ claude-code.overlays.default antigravity-nix.overlays.default ];
   };
 }

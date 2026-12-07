@@ -3,6 +3,9 @@
 with pkgs;
 let shared-packages = import ../shared/packages.nix { inherit pkgs; }; in
 shared-packages ++ [
+  # A
+  google-antigravity # Google Antigravity desktop app
+
   # D
   dockutil # Manage icons in the dock
 

@@ -27,6 +27,7 @@ with pkgs; [
   act # Run Github actions locally
   age # File encryption tool
   age-plugin-yubikey # YubiKey plugin for age encryption
+  google-antigravity-cli # Google Antigravity CLI (agy)
   aspell # Spell checker
   aspellDicts.en # English dictionary for aspell
 
