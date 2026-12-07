@@ -102,6 +102,22 @@
         "type": "github"
       }
     },
+    "claude-config": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796610478,
+        "narHash": "sha256-uR6bpAyaoXU8Dlg8wgSNW/fXGfho9KTCdi4XrWh1mJE=",
+        "ref": "refs/heads/main",
+        "rev": "239c2fcb9f476f503430050760baf1ba8cd29fa6",
+        "revCount": 1,
+        "type": "git",
+        "url": "ssh://git@github.com/dustinlyons/claude-config.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/dustinlyons/claude-config.git"
+      }
+    },
     "claude-desktop": {
       "inputs": {
         "flake-utils": [
@@ -414,6 +430,7 @@
         "antigravity-nix": "antigravity-nix",
         "chaotic": "chaotic",
         "claude-code": "claude-code",
+        "claude-config": "claude-config",
         "claude-desktop": "claude-desktop",
         "darwin": "darwin",
         "disko": "disko",
@@ -432,11 +449,11 @@
     "secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1789151617,
-        "narHash": "sha256-hgn+SuRSL5e8nkOV5AFXG1I+d1mM4sory0VGox3knQI=",
+        "lastModified": 1796610216,
+        "narHash": "sha256-bfzCJfTSQV8wGTvHgOUKOwJkxB5DhO4xmotxyUuHvdE=",
         "ref": "refs/heads/main",
-        "rev": "77a6c7a70d75944a88ac1f443028f75c83c32d46",
-        "revCount": 19,
+        "rev": "3e3b089d6523e0b4974fd6e58acebdb2aadba4f3",
+        "revCount": 20,
         "type": "git",
         "url": "ssh://git@github.com/dustinlyons/nix-secrets.git"
       },
