@@ -1,10 +1,10 @@
 self: super: with super; {
   tableplus-appimage = appimageTools.wrapType2 rec {
     pname = "tableplus";
-    version = "latest";
+    version = "402";
 
     src = fetchurl {
-      url = "https://tableplus.com/release/linux/x64/TablePlus-x64.AppImage";
+      url = "https://files.tableplus.com/linux/x64/${version}/TablePlus-x64.AppImage";
       hash = "sha256-2Xl0EryYqRApefYRSVFLCHebBSMC/Oq254rcIOXhxQc=";
     };
 

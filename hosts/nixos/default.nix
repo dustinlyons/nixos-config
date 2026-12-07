@@ -106,6 +106,9 @@ in
 
   # Hardware platform
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+
+  # Cider is served from garfield's LAN AppImage host; opt-in on LAN workstations.
+  workstation.cider.enable = true;
   
   # Hardware support for gaming
   hardware = {

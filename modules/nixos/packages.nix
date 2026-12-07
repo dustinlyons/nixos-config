@@ -52,9 +52,10 @@ shared-packages ++ [
   _1password-gui # Password manager
   google-antigravity # Google Antigravity desktop app
 
-] ++ lib.optionals (pkgs ? cider-appimage) [
+] ++ lib.optionals (pkgs ? obsidian-appimage) [
   obsidian-appimage # Note taking application
-  cider-appimage # Apple Music client
+] ++ lib.optionals (pkgs ? cider-appimage) [
+  cider-appimage # Apple Music client (opt-in per host via workstation.cider.enable)
 ] ++ [
   
   cliphist # Clipboard history manager for Wayland
