@@ -53,6 +53,10 @@
       url = "git+ssh://git@github.com/dustinlyons/nix-secrets.git";
       flake = false;
     };
+    claude-config = {
+      url = "git+ssh://git@github.com/dustinlyons/claude-config.git";
+      flake = false;
+    };
     chaotic = {
       url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -62,7 +66,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
-  outputs = { self, darwin, claude-desktop, claude-code, antigravity-nix, emacs-overlay, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, home-manager, plasma-manager, nixpkgs, flake-utils, disko, agenix, secrets, chaotic } @inputs:
+  outputs = { self, darwin, claude-desktop, claude-code, antigravity-nix, emacs-overlay, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, home-manager, plasma-manager, nixpkgs, flake-utils, disko, agenix, secrets, claude-config, chaotic } @inputs:
     let
       user = "dustin";
       linuxSystems = [ "x86_64-linux" "aarch64-linux" ];

@@ -10,9 +10,10 @@
     # Always-on dev environments in tmux on login
     ../../../modules/nixos/systemd.nix
 
-    # WoW chat-log watcher & WoW tooling
+    # WoW chat-log watcher, WoW tooling & auction house collector timer
     ../../../modules/nixos/wow-chat-watch.nix
     ../../../modules/nixos/wow.nix
+    ../../../modules/nixos/margin.nix
 
     # Lead pipeline (~/src/scraper): Postgres + the `leads` user service
     ../../../modules/nixos/leads.nix
@@ -100,11 +101,18 @@
     ];
   };
 
-  services.xserver.videoDrivers = [ "amdgpu" ];
+  services = {
+    xserver.videoDrivers = [ "amdgpu" ];
 
-  services.displayManager.autoLogin = {
-    enable = true;
-    user = user;
+    displayManager.autoLogin = {
+      enable = true;
+      inherit user;
+    };
+
+    # Let the logged-in user open /dev/ntsync (root-only by default)
+    udev.extraRules = ''
+      KERNEL=="ntsync", MODE="0660", TAG+="uaccess"
+    '';
   };
 
   # Gaming support
@@ -118,11 +126,6 @@
     };
     gamemode.enable = true;
   };
-
-  # Let the logged-in user open /dev/ntsync (root-only by default)
-  services.udev.extraRules = ''
-    KERNEL=="ntsync", MODE="0660", TAG+="uaccess"
-  '';
 
   # Host-specific firewall rules (appended to workstation.nix baseline)
   networking.firewall = {

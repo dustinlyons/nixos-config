@@ -1,4 +1,4 @@
-{ config, pkgs, lib, home-manager, ... }:
+{ config, pkgs, lib, home-manager, claude-config, ... }:
 
 let
   user           = "dustin";
@@ -7,6 +7,10 @@ let
     emacsclient -c -n &
   '';
   sharedFiles     = import ../shared/files.nix { inherit config pkgs; };
+  claudeFiles     = import ../shared/claude-config.nix {
+    inherit lib;
+    claudeConfig = claude-config;
+  };
   additionalFiles = import ./files.nix { inherit user config pkgs; };
 in
 {
@@ -49,6 +53,7 @@ in
           packages = pkgs.callPackage ./packages.nix {};
           file = lib.mkMerge [
             sharedFiles
+            claudeFiles
             additionalFiles
             { "emacs-launcher.command".source = myEmacsLauncher; }
           ];

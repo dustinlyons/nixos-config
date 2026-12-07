@@ -5,6 +5,10 @@ let
   xdg_configHome  = "/home/${user}/.config";
   shared-programs = import ../shared/home-manager.nix { inherit config pkgs lib; };
   shared-files = import ../shared/files.nix { inherit config pkgs; };
+  claude-files = import ../shared/claude-config.nix {
+    inherit lib;
+    claudeConfig = inputs.claude-config;
+  };
   kde-config = import ./kde-config.nix;
 
   # These files are generated when secrets are decrypted at build time
@@ -20,7 +24,7 @@ in
     username = "${user}";
     homeDirectory = "/home/${user}";
     packages = pkgs.callPackage ./packages.nix { inherit inputs config; };
-    file = shared-files // import ./files.nix { inherit user pkgs; };
+    file = shared-files // claude-files // import ./files.nix { inherit user pkgs; };
     stateVersion = "25.05";
     
     # Playwright environment variables for NixOS

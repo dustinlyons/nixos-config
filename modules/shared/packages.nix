@@ -30,6 +30,7 @@ with pkgs; [
   google-antigravity-cli # Google Antigravity CLI (agy)
   aspell # Spell checker
   aspellDicts.en # English dictionary for aspell
+  ast-grep # Structural code search & rewrite CLI (sg / ast-grep)
 
   # B
   bash-completion # Bash completion scripts
@@ -38,6 +39,7 @@ with pkgs; [
 
   # C
   claude-code # Anthropic's AI coding assistant (native binary, from sadjow/claude-code-nix)
+  codex # OpenAI Codex CLI
   coreutils # Basic file/text/shell utilities
 
   # D
@@ -54,6 +56,7 @@ with pkgs; [
 
   # G
   gam # Google Workspace admin CLI (GAM7); setup + usage in ~/.claude/skills/gam
+  gemini-cli # Google Gemini CLI
   go # Go
   gcc # GNU Compiler Collection
   gh # GitHub CLI
@@ -65,6 +68,7 @@ with pkgs; [
 
   # H
   herdr # Terminal agent multiplexer
+  herdr-core # Persistent headless terminals for coding agents (herdr-core / hc)
   htop # Interactive process viewer
   hunspell # Spell checker
 
@@ -89,6 +93,7 @@ with pkgs; [
   libfido2 # FIDO2 library
 
   # M
+  mcp-server-mysql # MySQL MCP server (pinned overlay)
   myPHP # Custom PHP with extensions
   myPython # Custom Python with packages
 
@@ -111,9 +116,11 @@ with pkgs; [
   pngquant # PNG compression tool
 
   # Q
+  qmd-cli # Vault search/indexing CLI (pinned overlay)
   qt5.qtbase # Qt5 base library with platform plugins
 
   # R
+  readwise-cli # Readwise CLI (pinned overlay)
   ripgrep # Fast text search tool
   repomix # AI tooling
 
@@ -129,6 +136,8 @@ with pkgs; [
   tflint # Terraform linter
   tmux # Terminal multiplexer
   tree # Directory tree viewer
+  typescript # TypeScript compiler (tsc)
+  typescript-language-server # TypeScript LSP server
 
   # U
   unrar # RAR archive extractor
