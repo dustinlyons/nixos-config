@@ -1,4 +1,4 @@
-{ config, lib, pkgs, modulesPath, user, ... }:
+{ config, lib, pkgs, modulesPath, user, agenix, ... }:
 
 let
   myEmacs = import ../../modules/shared/emacs.nix { inherit pkgs; };
@@ -32,8 +32,9 @@ in
     # dumps, freshness checks and a monthly restore test (skipped until /etc/restic is filled in)
     ../../modules/nixos/offsite-backup.nix
 
-    # Agenix for secrets management - temporarily disabled
-    # inputs.agenix.nixosModules.default
+    # Agenix for workstation secrets management
+    agenix.nixosModules.default
+    ../../modules/nixos/workstation-secrets.nix
   ];
 
   # Hardware Configuration (merged from hardware-configuration.nix)
