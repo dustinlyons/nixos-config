@@ -127,18 +127,6 @@
     gamemode.enable = true;
   };
 
-  # Host-specific firewall rules (appended to workstation.nix baseline)
-  networking.firewall = {
-    extraCommands = lib.mkAfter ''
-      # Atlas webhook receiver (systemd.nix binds it to 0.0.0.0:8788).
-      # garfield's nginx is the only legitimate caller (hooks-proxy.nix) on the server VLAN.
-      iptables -A nixos-fw -p tcp --dport 8788 -s 10.0.10.0/24 -j nixos-fw-accept
-    '';
-    extraStopCommands = lib.mkAfter ''
-      iptables -D nixos-fw -p tcp --dport 8788 -s 10.0.10.0/24 -j nixos-fw-accept 2>/dev/null || true
-    '';
-  };
-
   # Symlink for Windows partition access
   systemd.tmpfiles.rules = [
     "L+ /home/${user}/windows - - - - /mnt/windows"
