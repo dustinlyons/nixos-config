@@ -231,11 +231,6 @@ in
           key = "Meta+C";
           command = "cheatsheet-viewer";
         };
-        "zeditor" = {
-          name = "Zed Editor";
-          key = "Meta+Z";
-          command = "zeditor";
-        };
         "shot-copy" = {
           name = "Screenshot to Clipboard";
           key = "Meta+Shift+S";
