@@ -149,6 +149,7 @@ in
       enable = true;
       openFirewall = false;
       settings = {
+        PermitRootLogin = "prohibit-password";
         PasswordAuthentication = false;
         KbdInteractiveAuthentication = false;
       };
@@ -164,16 +165,32 @@ in
     };
   };
 
-  users.users.${user} = {
-    isNormalUser = true;
-    description = "Dustin Lyons";
-    extraGroups = [ "networkmanager" "wheel" "docker" ];
-    shell = pkgs.zsh;
-  };
+  # Authorized SSH public keys for first-boot access on fresh nixos-anywhere
+  # installs (where dustin has no password yet and SDDM autoLogin is off).
+  # SSH remains restricted to LAN/VPN subnets by the iptables rules above.
+  users.users =
+    let
+      dustinSshKeys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAMa1s9TGyJktClvNLvvC1OHQwwXmS81Pr/qFyTiMzbi dustin@dlyons.dev"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO/RZ2j8AcRxzlkW0C4A/nABQbR/7ie5nrBXm/aZ6PpS dustin@dlyons.dev"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOk8iAnIaa1deoc7jw8YACPNVka1ZFJxhnU4G74TmS+p dustin@Dustins-MBP.localdomain"
+      ];
+    in
+    {
+      root.openssh.authorizedKeys.keys = dustinSshKeys;
+      ${user} = {
+        isNormalUser = true;
+        description = "Dustin Lyons";
+        extraGroups = [ "networkmanager" "wheel" "docker" ];
+        shell = pkgs.zsh;
+        openssh.authorizedKeys.keys = dustinSshKeys;
+      };
+    };
 
   environment.systemPackages = with pkgs; [
     vim
     git
+    restic
     myEmacs
     wl-clipboard
     wayland-utils

@@ -7,4 +7,8 @@
 
   disko.devices.disk.main.device = lib.mkForce "/dev/vda";
   disko.devices.lvm_vg.pool.lvs.swap.size = lib.mkForce "4G";
+
+  # Mirror boot output and LUKS unlock prompt onto serial console for headless
+  # QEMU/KVM restore drills while keeping tty0 available for graphical boots.
+  boot.kernelParams = [ "console=ttyS0,115200n8" "console=tty0" ];
 }
