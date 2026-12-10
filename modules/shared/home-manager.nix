@@ -224,7 +224,6 @@ let name = "Dustin Lyons";
       }
       
       # Tmux aliases for devenv sessions
-      alias atlas='tmux -S /run/user/1000/tmux-atlas attach -t atlas'
       alias conductly='tmux -S /run/user/1000/tmux-conductly attach -t conductly'
       alias river='tmux -S /run/user/1000/tmux-river attach -t river'
 
