@@ -109,6 +109,20 @@
       inherit user;
     };
 
+    # Tailscale, so the phone can reach Atlas (`tailscale serve`) from anywhere.
+    tailscale = {
+      enable = true;
+      openFirewall = true; # UDP port for direct connections
+      extraSetFlags = [
+        "--operator=${user}" # `tailscale serve` without sudo
+        "--accept-dns=false" # keep the LAN resolver
+        # Tailscale's own iptables rules accept everything on tailscale0 and
+        # bypass the default-deny firewall. Off keeps
+        # the NixOS firewall in charge; `tailscale serve` still works.
+        "--netfilter-mode=off"
+      ];
+    };
+
     # Let the logged-in user open /dev/ntsync (root-only by default)
     udev.extraRules = ''
       KERNEL=="ntsync", MODE="0660", TAG+="uaccess"

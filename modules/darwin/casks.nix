@@ -20,6 +20,7 @@ _:
   # Utility Tools
   "appcleaner"
   "syncthing-app"
+  "tailscale-app"
 
   # Entertainment Tools
   "steam"
