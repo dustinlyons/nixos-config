@@ -59,7 +59,16 @@ fi
 
 echo -e "${YELLOW}Starting...${NC}"
 
-# We pass SSH from user to root so root can download secrets from our private Github
-sudo /run/current-system/sw/bin/nixos-rebuild switch --flake .#$FLAKE_TARGET $OTHER_ARGS
+# Prefetch locked private flake inputs (nix-secrets, claude-config) as the current user into /nix/store
+# so root doesn't need user SSH credentials during nixos-rebuild.
+nix --extra-experimental-features 'nix-command flakes' flake prefetch-inputs
+
+# Use GUI askpass (ksshaskpass via SUDO_ASKPASS) automatically when invoked without a real interactive TTY
+# (non-TTY pipes or agent PTYs with TERM=dumb) or when NIXOS_ASKPASS=1 is set.
+if { [ ! -t 0 ] || [ "${TERM:-}" = "dumb" ] || [ "${NIXOS_ASKPASS:-0}" = "1" ]; } && [ -n "${SUDO_ASKPASS:-}" ] && [ -x "${SUDO_ASKPASS}" ]; then
+  sudo -A /run/current-system/sw/bin/nixos-rebuild switch --flake .#$FLAKE_TARGET $OTHER_ARGS
+else
+  sudo /run/current-system/sw/bin/nixos-rebuild switch --flake .#$FLAKE_TARGET $OTHER_ARGS
+fi
 
 echo -e "${GREEN}Switch to new generation complete!${NC}"

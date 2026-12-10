@@ -80,15 +80,36 @@
           '';
         };
       };
-      mkApp = scriptName: system: {
-        type = "app";
-        program = "${(nixpkgs.legacyPackages.${system}.writeScriptBin scriptName ''
-          #!/usr/bin/env bash
-          PATH=${nixpkgs.legacyPackages.${system}.git}/bin:$PATH
-          echo "Running ${scriptName} for ${system}"
-          exec ${self}/apps/${system}/${scriptName} "$@"
-        '')}/bin/${scriptName}";
-      };
+      mkApp = scriptName: system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          isLinux = pkgs.stdenv.hostPlatform.isLinux;
+          askpass = pkgs.writeShellScript "nixos-sudo-askpass" ''
+            export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+            if [ -z "''${WAYLAND_DISPLAY:-}" ]; then
+              for sock in "$XDG_RUNTIME_DIR"/wayland-*; do
+                case "$sock" in
+                  *.lock) continue ;;
+                  *) [ -S "$sock" ] && export WAYLAND_DISPLAY="$(basename "$sock")" && break ;;
+                esac
+              done
+            fi
+            export DISPLAY="''${DISPLAY:-:0}"
+            export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+            exec ${pkgs.kdePackages.ksshaskpass}/bin/ksshaskpass "$@"
+          '';
+        in {
+          type = "app";
+          program = "${(pkgs.writeScriptBin scriptName ''
+            #!/usr/bin/env bash
+            # /run/wrappers/bin first so sudo is NixOS's setuid wrapper, not the
+            # non-setuid store binary in /run/current-system/sw/bin.
+            PATH=/run/wrappers/bin:${pkgs.git}/bin:$PATH
+            ${nixpkgs.lib.optionalString isLinux ''export SUDO_ASKPASS="''${SUDO_ASKPASS:-${askpass}}"''}
+            echo "Running ${scriptName} for ${system}"
+            exec ${self}/apps/${system}/${scriptName} "$@"
+          '')}/bin/${scriptName}";
+        };
       mkLinuxApps = system: {
         "apply" = mkApp "apply" system;
         "build-switch" = mkApp "build-switch" system;

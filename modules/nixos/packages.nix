@@ -156,6 +156,7 @@ shared-packages ++ [
   # Additional KDE tools and notifications
   libnotify # Notification library and notify-send command
   kdePackages.kdialog # KDE dialog boxes and notifications
+  kdePackages.ksshaskpass # KDE Plasma GUI askpass helper for non-TTY sudo (e.g. agent rebuilds)
   
   # Application launcher
   rofi # Application launcher and window switcher (includes Wayland support)

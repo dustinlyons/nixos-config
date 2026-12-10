@@ -23,7 +23,11 @@ esac
 echo -e "${YELLOW}Starting build and switch...${NC}"
 
 # We pass SSH from user to root so root can download secrets from our private Github
-sudo /run/current-system/sw/bin/nixos-rebuild switch --flake .#$FLAKE_TARGET $@
+if { [ ! -t 0 ] || [ "${TERM:-}" = "dumb" ] || [ "${NIXOS_ASKPASS:-0}" = "1" ]; } && [ -n "${SUDO_ASKPASS:-}" ] && [ -x "${SUDO_ASKPASS}" ]; then
+  sudo -A /run/current-system/sw/bin/nixos-rebuild switch --flake .#$FLAKE_TARGET $@
+else
+  sudo /run/current-system/sw/bin/nixos-rebuild switch --flake .#$FLAKE_TARGET $@
+fi
 
 echo -e "${GREEN}Switch to new generation complete!${NC}"
 
