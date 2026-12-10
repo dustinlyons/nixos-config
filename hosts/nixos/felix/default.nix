@@ -129,6 +129,25 @@
     '';
   };
 
+  # Atlas on the tailnet: the web app at /, its live updates (Reverb) at /app
+  systemd.services.atlas-tailscale-serve = {
+    description = "Serve Atlas on the tailnet";
+    after = [ "tailscaled.service" "tailscaled-set.service" ];
+    wants = [ "tailscaled.service" ];
+    wantedBy = [ "multi-user.target" ];
+    path = [ config.services.tailscale.package ];
+    script = ''
+      tailscale serve --bg 8030
+      tailscale serve --bg --set-path /app http://127.0.0.1:8031/app
+    '';
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      Restart = "on-failure"; # until felix is signed in to Tailscale
+      RestartSec = 10;
+    };
+  };
+
   # Gaming support
   programs = {
     steam = {
