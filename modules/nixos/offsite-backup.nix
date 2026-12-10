@@ -4,25 +4,27 @@
 #
 #   garfield  sftp to the `restic` user on garfield (/srv/restic/felix), LAN,
 #             fast restores. garfield's side is modules/nixos/restic-target.nix.
-#   b2        Backblaze B2 through its S3-compatible API (restic recommends it
-#             over the native b2 backend). The offsite copy.
+#   gcs       Google Cloud Storage via restic's native `gs:` backend. The
+#             offsite copy.
 #
 # Both repositories use the same restic password. Neither job runs until the
 # files it needs exist; create them once with sudo (root:root, mode 0600):
 #
-#   /etc/restic/password       the restic repository password. Keep it in
-#                              1Password too: without it both backups are
-#                              unreadable. (Moves to agenix when felix gets
-#                              agenix back, DR plan Phase 3.)
-#   /etc/restic/b2-repository  b2 only. One line: s3:https://<S3 endpoint>/<bucket>/felix
-#   /etc/restic/b2.env         b2 only. AWS_ACCESS_KEY_ID=<keyID>
-#                                       AWS_SECRET_ACCESS_KEY=<applicationKey>
+#   /etc/restic/password        the restic repository password. Keep it in
+#                               1Password too: without it both backups are
+#                               unreadable. (Moves to agenix when felix gets
+#                               agenix back, DR plan Phase 3.)
+#   /etc/restic/gcs-repository  gcs only. One line: gs:<bucket>:/felix
+#   /etc/restic/gcs.env         gcs only. GOOGLE_PROJECT_ID=<project-id>
+#                                         GOOGLE_APPLICATION_CREDENTIALS=/etc/restic/gcs-key.json
+#   /etc/restic/gcs-key.json    gcs only. Service account JSON key scoped to the bucket
+#                               (roles/storage.objectAdmin on the bucket).
 #
 # garfield needs no extra secret: root on felix logs in with felix's SSH host
 # key, which garfield's restic user accepts for sftp only.
 #
-# Run once by hand:   sudo systemctl start restic-backups-garfield restic-backups-b2
-# List snapshots:     sudo restic-garfield snapshots   (or restic-b2)
+# Run once by hand:   sudo systemctl start restic-backups-garfield restic-backups-gcs
+# List snapshots:     sudo restic-garfield snapshots   (or restic-gcs)
 # Restore one path:   sudo restic-garfield restore latest --target /tmp/r --include /home/dustin/vault
 #
 # Checks and alerts:
@@ -44,7 +46,7 @@ let
   conf = "/etc/restic";
   dumps = "${home}/.local/state/db-dumps";
   maxAgeHours = 36;
-  repos = [ "garfield" "b2" ];
+  repos = [ "garfield" "gcs" ];
 
   # Consistent copies of the live databases, taken before each backup. Runs as
   # root and drops to ${user}, who owns the MariaDB sockets and margin.db.
@@ -311,9 +313,9 @@ in
       };
     };
 
-    b2 = backup // {
-      repositoryFile = "${conf}/b2-repository";
-      environmentFile = "${conf}/b2.env";
+    gcs = backup // {
+      repositoryFile = "${conf}/gcs-repository";
+      environmentFile = "${conf}/gcs.env";
       timerConfig = {
         OnCalendar = "03:30";
         RandomizedDelaySec = "30m";
@@ -328,55 +330,68 @@ in
     publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJsWsJX0vAXLYYGhNT6adRRz4iHJahpvMPE+5BLse3Bz";
   };
 
-  systemd.services = {
-    # Until the credentials exist the timers fire and the units are skipped,
-    # instead of failing every night.
-    restic-backups-garfield = lib.recursiveUpdate onFailure {
-      unitConfig.ConditionPathExists = [ "${conf}/password" ];
-    };
-    restic-backups-b2 = lib.recursiveUpdate onFailure {
-      unitConfig.ConditionPathExists = [
-        "${conf}/password"
-        "${conf}/b2-repository"
-        "${conf}/b2.env"
-      ];
-    };
+  systemd = {
+    services = {
+      # Until the credentials exist the timers fire and the units are skipped,
+      # instead of failing every night.
+      restic-backups-garfield = lib.recursiveUpdate onFailure {
+        unitConfig.ConditionPathExists = [ "${conf}/password" ];
+      };
+      restic-backups-gcs = lib.recursiveUpdate onFailure {
+        unitConfig.ConditionPathExists = [
+          "${conf}/password"
+          "${conf}/gcs-repository"
+          "${conf}/gcs.env"
+          "${conf}/gcs-key.json"
+        ];
+      };
 
-    restic-freshness = lib.recursiveUpdate onFailure {
-      description = "Check felix's restic backups and database dumps are recent";
-      unitConfig.ConditionPathExists = [ "${conf}/password" "${conf}/b2-repository" ];
-      serviceConfig = { Type = "oneshot"; ExecStart = lib.getExe freshness; };
-    };
+      restic-freshness = lib.recursiveUpdate onFailure {
+        description = "Check felix's restic backups and database dumps are recent";
+        unitConfig.ConditionPathExists = [
+          "${conf}/password"
+          "${conf}/gcs-repository"
+          "${conf}/gcs.env"
+          "${conf}/gcs-key.json"
+        ];
+        serviceConfig = { Type = "oneshot"; ExecStart = lib.getExe freshness; };
+      };
 
-    restic-restore-test = lib.recursiveUpdate onFailure {
-      description = "Restore felix's database dumps from both restic repositories and verify them";
-      unitConfig.ConditionPathExists = [ "${conf}/password" "${conf}/b2-repository" ];
-      serviceConfig = { Type = "oneshot"; ExecStart = lib.getExe restoreTest; };
-    };
+      restic-restore-test = lib.recursiveUpdate onFailure {
+        description = "Restore felix's database dumps from both restic repositories and verify them";
+        unitConfig.ConditionPathExists = [
+          "${conf}/password"
+          "${conf}/gcs-repository"
+          "${conf}/gcs.env"
+          "${conf}/gcs-key.json"
+        ];
+        serviceConfig = { Type = "oneshot"; ExecStart = lib.getExe restoreTest; };
+      };
 
-    "backup-alert@" = {
-      description = "Report the failed backup unit %i";
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = "${lib.getExe alert} %i";
-        StateDirectory = "backup-alert";
+      "backup-alert@" = {
+        description = "Report the failed backup unit %i";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${lib.getExe alert} %i";
+          StateDirectory = "backup-alert";
+        };
       };
     };
-  };
 
-  systemd.timers = {
-    restic-freshness = {
-      wantedBy = [ "timers.target" ];
-      timerConfig = { OnCalendar = "09:00"; Persistent = true; };
+    timers = {
+      restic-freshness = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = { OnCalendar = "09:00"; Persistent = true; };
+      };
+      restic-restore-test = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = { OnCalendar = "monthly"; RandomizedDelaySec = "6h"; Persistent = true; };
+      };
     };
-    restic-restore-test = {
-      wantedBy = [ "timers.target" ];
-      timerConfig = { OnCalendar = "monthly"; RandomizedDelaySec = "6h"; Persistent = true; };
-    };
-  };
 
-  systemd.tmpfiles.rules = [
-    "d ${conf} 0700 root root -"
-    "d ${dumps} 0700 ${user} users -"
-  ];
+    tmpfiles.rules = [
+      "d ${conf} 0700 root root -"
+      "d ${dumps} 0700 ${user} users -"
+    ];
+  };
 }

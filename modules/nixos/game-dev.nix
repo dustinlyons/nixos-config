@@ -43,7 +43,7 @@ let
   # would need `pkgs.blender.override { rocmSupport = true; }`, which is not
   # cached and compiles Blender + ROCm locally for hours. Modelling, cleanup
   # and export (the Meshy → Unity path) don't need it, so it stays off.
-  blender = pkgs.blender;
+  inherit (pkgs) blender;
 in
 {
   # Unity's own tooling and the Hub are unfree; the host already sets

@@ -74,19 +74,21 @@ let
 in
 {
   home-manager.users.${user} = {
-    home.packages = [ wow ];
+    home = {
+      packages = [ wow ];
 
-    home.file.".local/share/icons/hicolor/256x256/apps/wow-forever.png".source =
-      ./wow-forever.png;
+      file.".local/share/icons/hicolor/256x256/apps/wow-forever.png".source =
+        ./wow-forever.png;
 
-    home.file.".local/share/applications/wow.desktop".text = ''
-      [Desktop Entry]
-      Name=World of Warcraft
-      Comment=Battle.net via umu-launcher, starts WoW directly
-      Exec=${wow}/bin/wow
-      Type=Application
-      Icon=wow-forever
-      Categories=Game;
-    '';
+      file.".local/share/applications/wow.desktop".text = ''
+        [Desktop Entry]
+        Name=World of Warcraft
+        Comment=Battle.net via umu-launcher, starts WoW directly
+        Exec=${wow}/bin/wow
+        Type=Application
+        Icon=wow-forever
+        Categories=Game;
+      '';
+    };
   };
 }
