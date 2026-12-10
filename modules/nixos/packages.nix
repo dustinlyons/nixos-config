@@ -68,6 +68,10 @@ shared-packages ++ [
 
   tableplus-appimage # Database management tool
 
+] ++ lib.optionals (pkgs ? tesseract-cli) [
+  tesseract-cli # Tesseract local motion, video, design, 3D & DAW CLI (tsrct)
+] ++ [
+
   bluez # Bluetooth
 
   brlaser # Printer driver
