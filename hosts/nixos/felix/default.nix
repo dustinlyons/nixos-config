@@ -2,7 +2,7 @@
 
 # Primary desktop workstation (`felix`): AM5 / RX 9070 / PG278Q monitor,
 # Windows dual-boot mount, Steam/WoW gaming, always-on Conductly/Atlas dev
-# services, lead scraper, and nightly restic backups to garfield + B2.
+# services, lead scraper, and nightly restic backups to garfield + GCS.
 {
   imports = [
     ../../../modules/nixos/workstation.nix
@@ -21,7 +21,7 @@
     # Meshy -> Blender -> Unity pipeline: Unity Hub + Unity CLI + nix-ld + Blender
     ../../../modules/nixos/game-dev.nix
 
-    # Nightly restic backups of ~ to garfield and Backblaze B2, with database
+    # Nightly restic backups of ~ to garfield and Google Cloud Storage, with database
     # dumps, freshness checks and a monthly restore test
     ../../../modules/nixos/offsite-backup.nix
   ];

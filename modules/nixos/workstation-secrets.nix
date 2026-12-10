@@ -8,7 +8,7 @@
 # workstation host SSH keys (/etc/ssh/ssh_host_ed25519_key.pub) so decryption
 # runs unattended at boot.
 #
-# Once ATL-15 restic credentials (/etc/restic/password, b2-repository, b2.env)
+# Once ATL-15 restic credentials (/etc/restic/password, gcs-repository, gcs.env, gcs-key.json)
 # are added to nix-secrets, declare them here targeting /etc/restic/*.
 {
   age.identityPaths = [
