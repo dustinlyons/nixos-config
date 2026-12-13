@@ -1,4 +1,4 @@
-{ secrets, ... }:
+{ secrets, user, ... }:
 
 # agenix-managed secrets for garfield.
 #
@@ -11,6 +11,14 @@
 # Decryption identity: the host key. System services (n8n, github-runner) need
 # their secrets during early boot, before any user logs in.
 {
+  imports = [
+    ../shared/atlas-data-check-secrets.nix
+  ];
+
+  systemd.tmpfiles.rules = [
+    "d /home/${user}/.secrets 0700 ${user} users -"
+  ];
+
   age.identityPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
 
   age.secrets = {

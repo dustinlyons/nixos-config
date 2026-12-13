@@ -11,6 +11,14 @@
 # Once ATL-15 restic credentials (/etc/restic/password, gcs-repository, gcs.env, gcs-key.json)
 # are added to nix-secrets, declare them here targeting /etc/restic/*.
 {
+  imports = [
+    ../shared/atlas-data-check-secrets.nix
+  ];
+
+  systemd.tmpfiles.rules = [
+    "d /home/${user}/.secrets 0700 ${user} users -"
+  ];
+
   age.identityPaths = [
     "/etc/ssh/ssh_host_ed25519_key"
     "/home/${user}/.ssh/id_ed25519_agenix"
