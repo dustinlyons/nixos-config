@@ -5,6 +5,7 @@ let
 in
 {
   imports = [
+    ../../modules/shared/atlas-logs-secrets.nix
     ../../modules/darwin/secrets.nix
     ../../modules/darwin/home-manager.nix
     ../../modules/shared

@@ -6,6 +6,7 @@ in
 
 {
   imports = [
+    ../../../modules/shared/atlas-logs-secrets.nix
     (modulesPath + "/installer/scan/not-detected.nix")
     ./hardware-configuration.nix
 
