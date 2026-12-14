@@ -158,6 +158,23 @@ in
       # queueing behind a multi-hour playwright run. Cheap to co-locate: deploys
       # are SSH/rsync-bound and finish in under 15 minutes.
       deployRunnerCount = 1;
+      # Memory caps (ATL-331). The box has 15 GiB and also runs the Jenkins
+      # full suite (Jenkins JVM ~1.4 GiB + 4 Pest workers + MariaDB), n8n,
+      # Home Assistant and KDE, which together need ~6 GiB. PHPStan alone runs
+      # 4 workers at up to ~1.6 GiB each, so two unbounded lint jobs used to
+      # take ~6 GiB on top of that and OOM-kill processes (10 kills in 36h on
+      # 2026-12-13/14). 4 GiB RAM per CI job keeps both CI slots plus the
+      # suite inside physical memory. memorySwap is RAM + swap: up to 4 GiB
+      # more in zram, since a 4-worker PHPStan run can reach ~6 GiB and should
+      # slow down there rather than be killed inside its own container.
+      ciLimits = {
+        memory = "4g";
+        memorySwap = "8g";
+      };
+      deployLimits = {
+        memory = "2g";
+        memorySwap = "3g";
+      };
       organization = "conductly";
     };
 
@@ -319,7 +336,33 @@ in
     # headless box into emergency mode. Remove both once errors_count under
     # /sys/fs/ext4/nvme0n1p2/ reads 0 after a reboot.
     kernelParams = [ "fsck.mode=force" "fsck.repair=yes" ];
+
+    # zram tuning (same as workstation.nix): swapping to compressed RAM is
+    # cheap, so prefer it over dropping page cache, and skip readahead.
+    kernel.sysctl = {
+      "vm.swappiness" = 180;
+      "vm.page-cluster" = 0;
+    };
   };
+
+  # Swap (ATL-331). The box had none, so when PR lint jobs overlapped a full
+  # Jenkins run it thrashed page cache for 15-20 minutes and then OOM-killed
+  # PHPStan and Pest workers. zram (compressed RAM, ~3x for PHP heaps) absorbs
+  # short overlaps; the disk swapfile is a lower-priority backstop so a burst
+  # beyond that slows down instead of killing a test run.
+  zramSwap = {
+    enable = true;
+    algorithm = "zstd";
+    memoryPercent = 50;
+    priority = 100;
+  };
+  swapDevices = [
+    {
+      device = "/var/lib/swapfile";
+      size = 8 * 1024; # MiB
+      priority = 10;
+    }
+  ];
 
   # Don't require a password for `reboot`. nixos-rebuild used to be listed
   # here too; removed 2026-09-11 — it evaluates and activates arbitrary Nix,
