@@ -18,6 +18,9 @@
     # Lead pipeline (~/src/scraper): Postgres + the `leads` user service
     ../../../modules/nixos/leads.nix
 
+    # Atlas 3.0 (~/src/atlas): the nine always-on user services
+    ../../../modules/nixos/atlas.nix
+
     # Meshy -> Blender -> Unity pipeline: Unity Hub + Unity CLI + nix-ld + Blender
     ../../../modules/nixos/game-dev.nix
 
