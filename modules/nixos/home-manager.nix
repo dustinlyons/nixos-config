@@ -32,6 +32,9 @@ in
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
       PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
       PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
+      # Lets agents run `nix run .#build-switch` without a TTY: sudo shows a KDE
+      # password dialog instead, so every switch still needs the user's password.
+      SUDO_ASKPASS = "${pkgs.kdePackages.ksshaskpass}/bin/ksshaskpass";
     };
   };
 
@@ -264,6 +267,39 @@ in
         ${pkgs.gnupg}/bin/gpg --import ${lib.concatStringsSep " " gpgKeys}
         ''}
       '');
+    };
+
+    Install = { WantedBy = [ "default.target" ]; };
+  };
+
+  # Mounts Google Drive (rclone remote "gdrive", dustinhlyons@gmail.com) at ~/GoogleDrive.
+  # The OAuth token lives in ~/.config/rclone/rclone.conf, created once by hand with
+  # `rclone config`; the service does not start until that file exists.
+  # The VFS cache keeps files written locally until they upload, capped at 50G.
+  systemd.user.services.rclone-gdrive = {
+    Unit = {
+      Description = "Mount Google Drive with rclone";
+      After = [ "network-online.target" ];
+      ConditionPathExists = "%h/.config/rclone/rclone.conf";
+    };
+
+    Service = {
+      Type = "notify";
+      # fusermount3 must be the setuid wrapper, not the store binary
+      Environment = [ "PATH=/run/wrappers/bin" ];
+      ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p %h/GoogleDrive";
+      ExecStart = lib.concatStringsSep " " [
+        "${pkgs.rclone}/bin/rclone mount gdrive: %h/GoogleDrive"
+        "--vfs-cache-mode full"
+        "--vfs-cache-max-size 50G"
+        "--vfs-cache-max-age 168h"
+        "--dir-cache-time 1h"
+        "--poll-interval 1m"
+        "--log-level INFO"
+      ];
+      ExecStop = "/run/wrappers/bin/fusermount3 -uz %h/GoogleDrive";
+      Restart = "on-failure";
+      RestartSec = 30;
     };
 
     Install = { WantedBy = [ "default.target" ]; };

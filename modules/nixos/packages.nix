@@ -99,6 +99,7 @@ shared-packages ++ [
   glow # Terminal markdown viewer
   google-chrome # Web browser
   gws # Google Workspace CLI
+  rclone # Cloud storage sync and mount (Google Drive at ~/GoogleDrive)
   firefox # Web browser
   
   hyprpicker # Wayland color picker
