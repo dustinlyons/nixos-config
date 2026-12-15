@@ -29,6 +29,9 @@ let
         --icon=wow-forever "World of Warcraft" "$1"
     }
 
+    # Start the on-demand Atlas Request sync companion (exits cleanly after WoW closes).
+    ${pkgs.systemd}/bin/systemctl --user start atlas-wow.service 2>/dev/null || true
+
     # Match the process name, not the full command line (-f): the umu/proton
     # wrappers carry "Battle.net.exe --exec=launch WoW" in their arguments and
     # can outlive Battle.net, which made this report a game that wasn't running.
