@@ -10,10 +10,11 @@
     # Always-on dev environments in tmux on login
     ../../../modules/nixos/systemd.nix
 
-    # WoW chat-log watcher, WoW tooling & auction house collector timer
+    # WoW chat-log watcher, WoW tooling, auction house collector & Atlas Request sync
     ../../../modules/nixos/wow-chat-watch.nix
     ../../../modules/nixos/wow.nix
     ../../../modules/nixos/margin.nix
+    ../../../modules/nixos/atlas-wow.nix
 
     # Lead pipeline (~/src/scraper): Postgres + the `leads` user service
     ../../../modules/nixos/leads.nix
