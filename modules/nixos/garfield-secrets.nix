@@ -13,6 +13,8 @@
 {
   imports = [
     ../shared/atlas-data-check-secrets.nix
+    ../shared/atlas-logs-secrets.nix
+    ../shared/atlas-db-snapshot-secrets.nix
   ];
 
   systemd.tmpfiles.rules = [
