@@ -25,6 +25,9 @@
     # Nightly restic backups of ~ to garfield and Google Cloud Storage, with database
     # dumps, freshness checks and a monthly restore test
     ../../../modules/nixos/offsite-backup.nix
+
+    # Nightly unattended nix flake update -> build -> commit -> nixos-rebuild switch
+    ../../../modules/nixos/nightly-update.nix
   ];
 
   networking.hostName = "felix";
