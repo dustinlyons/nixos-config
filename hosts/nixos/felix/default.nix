@@ -26,6 +26,9 @@
     # dumps, freshness checks and a monthly restore test
     ../../../modules/nixos/offsite-backup.nix
 
+    # Privileged root-only GCS -> sanitized local Conductly DB snapshot loader
+    ../../../modules/nixos/atlas-db-snapshot-loader.nix
+
     # Nightly unattended nix flake update -> build -> commit -> nixos-rebuild switch
     ../../../modules/nixos/nightly-update.nix
   ];
