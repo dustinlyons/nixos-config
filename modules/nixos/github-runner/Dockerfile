@@ -1,7 +1,14 @@
-# GitHub Runner with PHP 8.2 for x86_64 Linux
+# GitHub Runner (also the Jenkins CI image) for x86_64 Linux
 # Based on Ubuntu 22.04 with Git LFS support
+#
+# PHP_VERSION picks the ondrej/php build. Tag the image to match, e.g.
+#   docker build --build-arg PHP_VERSION=8.4 -t github-runner-php84:latest .
+#   docker build --build-arg PHP_VERSION=8.2 -t github-runner-php82:latest .
+# and point runnerImage in ../github-runner.nix at the tag to run.
 
 FROM ubuntu:22.04
+
+ARG PHP_VERSION=8.4
 
 # Prevent interactive prompts during package installation
 ENV DEBIAN_FRONTEND=noninteractive
@@ -20,35 +27,44 @@ RUN apt-get update && apt-get install -y \
     gnupg \
     lsb-release \
     software-properties-common \
-    apt-transport-https
+    apt-transport-https \
+    rsync
 
 # Initialize git-lfs
 RUN git lfs install --system
 
-# Add PHP repository and install PHP 8.2
+# Add PHP repository and install PHP ${PHP_VERSION}. pcov (not xdebug) is the
+# coverage driver: Atlas's targeted E2E coverage and pest --coverage both use it,
+# and a loaded xdebug slows every composer/artisan call in CI.
 RUN add-apt-repository -y ppa:ondrej/php && \
     apt-get update && \
     apt-get install -y \
-    php8.2 \
-    php8.2-cli \
-    php8.2-common \
-    php8.2-mysql \
-    php8.2-zip \
-    php8.2-gd \
-    php8.2-mbstring \
-    php8.2-curl \
-    php8.2-xml \
-    php8.2-bcmath \
-    php8.2-intl \
-    php8.2-soap \
-    php8.2-sqlite3 \
-    php8.2-pgsql \
-    php8.2-redis \
-    php8.2-xdebug \
-    php8.2-dev
+    php${PHP_VERSION} \
+    php${PHP_VERSION}-cli \
+    php${PHP_VERSION}-common \
+    php${PHP_VERSION}-mysql \
+    php${PHP_VERSION}-zip \
+    php${PHP_VERSION}-gd \
+    php${PHP_VERSION}-mbstring \
+    php${PHP_VERSION}-curl \
+    php${PHP_VERSION}-xml \
+    php${PHP_VERSION}-bcmath \
+    php${PHP_VERSION}-intl \
+    php${PHP_VERSION}-soap \
+    php${PHP_VERSION}-sqlite3 \
+    php${PHP_VERSION}-pgsql \
+    php${PHP_VERSION}-redis \
+    php${PHP_VERSION}-pcov \
+    php${PHP_VERSION}-dev && \
+    update-alternatives --set php /usr/bin/php${PHP_VERSION}
 
-# Install Composer
+# Install Composer (latest stable 2.x; the deploy workflows' COMPOSER_AUTH note
+# explains why an old composer here once wedged staging)
 RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+
+# New Relic CLI (deploy markers)
+RUN curl -Ls https://download.newrelic.com/install/newrelic-cli/scripts/install.sh | bash && \
+    newrelic version
 
 # Install Node.js 24.x
 # Vite 8 / Vitest 4 (used by conductly) require Node >=20.19 || >=22.12; pin to
@@ -265,7 +281,7 @@ fi\n\
   --url "${RUNNER_URL}" \\\n\
   --token "${RUNNER_TOKEN}" \\\n\
   --name "${RUNNER_NAME}" \\\n\
-  --labels "${LABELS:-self-hosted,linux,x64,php82}" \\\n\
+  --labels "${LABELS:-self-hosted,linux,x64}" \\\n\
   --work "${RUNNER_WORKDIR:-_work}" \\\n\
   --unattended \\\n\
   --ephemeral \\\n\

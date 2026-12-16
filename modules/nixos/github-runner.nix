@@ -9,8 +9,12 @@ let
   ciUser = "lab-ci";
   ciGroup = "lab-ci";
 
-  # Custom GitHub runner image with PHP 8.2
-  runnerImage = "github-runner-php82:latest";
+  # Custom GitHub runner image, built from ./github-runner/Dockerfile on this
+  # host (see the build line at the top of that file). PHP 8.4 since CON-9077;
+  # github-runner-php82:latest stays on the host as the rollback: point this
+  # back at it and rebuild. Jenkins (conductly's Jenkinsfiles, CI_IMAGE) picks
+  # its image separately.
+  runnerImage = "github-runner-php84:latest";
 
   # The host's `docker` group, handed to the container as a supplementary
   # group so the (non-root) runner user inside can open the bind-mounted
@@ -35,7 +39,7 @@ let
   ciRunners = map (n: {
     id = toString n;
     name = "lab-runner-${toString n}";
-    labels = "self-hosted,docker,lab,runner-${toString n},php,nodejs,playwright,php82,ci";
+    labels = "self-hosted,docker,lab,runner-${toString n},php,nodejs,playwright,php84,ci";
     pool = "ci";
   }) (lib.range 1 cfg.runnerCount);
 
