@@ -33,6 +33,11 @@
     # Privileged root-only GCS -> sanitized local Conductly DB snapshot loader
     ../../../modules/nixos/atlas-db-snapshot-loader.nix
 
+    # Single Jenkins controller + local high-throughput agent (WoW-gated) — ATL-495
+    ../../../modules/nixos/jenkins-controller.nix
+    ../../../modules/nixos/jenkins-agent.nix
+    ../../../modules/nixos/jenkins-wow-gate.nix
+
     # Nightly unattended nix flake update -> build -> commit -> nixos-rebuild switch
     ../../../modules/nixos/nightly-update.nix
   ];
@@ -138,6 +143,32 @@
     udev.extraRules = ''
       KERNEL=="ntsync", MODE="0660", TAG+="uaccess"
     '';
+
+    # Single Jenkins controller on felix (ATL-495): localhost :8080, LAN proxy :8081
+    # for garfield-worker, Tailscale Serve HTTPS :8444. Built-in node uses 0 executors;
+    # felix-worker handles builds unless WoW is running, with garfield-worker as overflow.
+    jenkinsController = {
+      enable = true;
+      port = 8080;
+      lanProxyPort = 8081;
+      tailscaleHttpsPort = 8444;
+    };
+
+    jenkinsAgent = {
+      enable = true;
+      agentName = "felix-worker";
+      controllerUrl = "http://127.0.0.1:8080";
+      cpuQuota = "1800%"; # Leave 6 of 24 threads for Atlas + desktop responsiveness
+      memoryHigh = "40G";
+      memoryMax = "48G";
+      oomScoreAdj = 300;
+    };
+
+    jenkinsWowGate = {
+      enable = true;
+      agentName = "felix-worker";
+      controllerUrl = "http://127.0.0.1:8080";
+    };
   };
 
   # Atlas on the tailnet: the web app at /, its live updates (Reverb) at /app.

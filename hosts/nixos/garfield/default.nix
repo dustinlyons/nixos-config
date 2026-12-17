@@ -26,8 +26,12 @@ in
     # n8n workflow automation for GTM pipeline
     ../../../modules/nixos/n8n.nix
 
-    # Jenkins CI (LAN-only vhost; nginx base is n8n.nix)
+    # Jenkins CI (LAN-only vhost; nginx base is n8n.nix) — remove after ATL-495 cutover to felix
     ../../../modules/nixos/jenkins.nix
+
+    # Jenkins overflow/fallback agent connected to felix's controller (ATL-495).
+    # Stays dormant via ConditionPathExists until /etc/jenkins-agent/secret is installed.
+    ../../../modules/nixos/jenkins-agent.nix
 
     # LAN-only HTTP host for AppImage binaries (fetched by other hosts at build time)
     ../../../modules/nixos/appimage-host.nix
@@ -408,6 +412,15 @@ in
     extraOptions = ''
       experimental-features = nix-command flakes
     '';
+  };
+
+  # Secondary/overflow Jenkins agent connected to felix's controller (ATL-495).
+  # Dormant until /etc/jenkins-agent/secret is created during cutover.
+  services.jenkinsAgent = {
+    enable = true;
+    agentName = "garfield-worker";
+    controllerUrl = "http://192.168.0.169:8081";
+    oomScoreAdj = 500;
   };
 
   system.stateVersion = "25.05";
