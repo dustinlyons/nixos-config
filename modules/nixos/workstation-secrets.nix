@@ -13,6 +13,7 @@
 {
   imports = [
     ../shared/agenix.nix
+    ../shared/dot-secrets.nix
     ../shared/atlas-data-check-secrets.nix
     ../shared/atlas-logs-secrets.nix
     ../shared/atlas-db-snapshot-secrets.nix
