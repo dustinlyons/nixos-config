@@ -33,7 +33,12 @@ let
         --icon=wow-forever "World of Warcraft" "$1"
     }
 
-    # Start the on-demand Atlas Request sync companion (exits cleanly after WoW closes).
+    # Pause felix-worker on Jenkins (event-driven, zero polling) and start the
+    # on-demand Atlas Request sync companion (which brings felix-worker back
+    # online in ExecStopPost when WoW closes).
+    if command -v jenkins-felix-worker >/dev/null 2>&1; then
+      jenkins-felix-worker off 2>/dev/null || true
+    fi
     ${pkgs.systemd}/bin/systemctl --user start atlas-wow.service 2>/dev/null || true
 
     # Conductly's bin/release-gate holds this lock for the whole test run and

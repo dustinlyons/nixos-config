@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, user, ... }:
 
 with lib;
 
@@ -6,6 +6,102 @@ let
   cfg = config.services.jenkinsAgent;
   agentUser = "jenkins-agent";
   agentGroup = "jenkins-agent";
+
+  # Manual + WoW-launcher CLI helper to pause/resume this Jenkins agent with zero polling.
+  # Usage: jenkins-agent-ctl off [reason] | on [--if-wow] | status
+  agentCtl = pkgs.writeShellScriptBin "jenkins-${cfg.agentName}" ''
+    set -euo pipefail
+    cmd="''${1:-status}"
+    shift || true
+
+    token_file="''${JENKINS_TOKEN_FILE:-/home/${user}/.secrets/jenkins-api-token}"
+    if [ ! -r "$token_file" ]; then
+      exit 0
+    fi
+    token="$(${pkgs.coreutils}/bin/tr -d '\r\n' < "$token_file")"
+    [ -n "$token" ] || exit 0
+
+    auth="''${JENKINS_USER:-${user}}:$token"
+    node_url="${cfg.controllerUrl}/computer/${cfg.agentName}"
+    wow_reason="WoW is running on felix"
+
+    node_json="$(${pkgs.curl}/bin/curl -fsS --connect-timeout 3 --max-time 8 -u "$auth" \
+      "$node_url/api/json?tree=temporarilyOffline,offline,idle,offlineCauseReason" 2>/dev/null || true)"
+    if [ -z "$node_json" ]; then
+      if [ "$cmd" = "status" ]; then
+        echo "${cfg.agentName}: unreachable (${cfg.controllerUrl})"
+      fi
+      exit 0
+    fi
+
+    temp_offline="$(printf '%s' "$node_json" | ${pkgs.jq}/bin/jq -r '.temporarilyOffline // false')"
+    offline="$(printf '%s' "$node_json" | ${pkgs.jq}/bin/jq -r '.offline // false')"
+    idle="$(printf '%s' "$node_json" | ${pkgs.jq}/bin/jq -r '.idle // true')"
+    current_reason="$(printf '%s' "$node_json" | ${pkgs.jq}/bin/jq -r '.offlineCauseReason // ""')"
+
+    fetch_crumb() {
+      local cj f v
+      cj="$(${pkgs.curl}/bin/curl -fsS --connect-timeout 3 --max-time 8 -u "$auth" \
+        "${cfg.controllerUrl}/crumbIssuer/api/json" 2>/dev/null || true)"
+      if [ -n "$cj" ]; then
+        f="$(printf '%s' "$cj" | ${pkgs.jq}/bin/jq -r '.crumbRequestField // ""')"
+        v="$(printf '%s' "$cj" | ${pkgs.jq}/bin/jq -r '.crumb // ""')"
+        [ -n "$f" ] && [ -n "$v" ] && printf '%s: %s' "$f" "$v"
+      fi
+    }
+
+    case "$cmd" in
+      status)
+        if [ "$temp_offline" = "true" ]; then
+          echo "${cfg.agentName}: temporarily offline (''${current_reason:-no reason})"
+        elif [ "$offline" = "true" ]; then
+          echo "${cfg.agentName}: offline (disconnected)"
+        elif [ "$idle" = "true" ]; then
+          echo "${cfg.agentName}: online (idle)"
+        else
+          echo "${cfg.agentName}: online (building)"
+        fi
+        ;;
+      off)
+        reason="''${1:-$wow_reason}"
+        if [ "$temp_offline" = "true" ]; then
+          exit 0
+        fi
+        crumb="$(fetch_crumb)"
+        if [ -n "$crumb" ]; then
+          ${pkgs.curl}/bin/curl -fsS --connect-timeout 3 --max-time 10 -u "$auth" \
+            -H "$crumb" -X POST --data-urlencode "offlineMessage=$reason" \
+            "$node_url/toggleOffline" >/dev/null
+        else
+          ${pkgs.curl}/bin/curl -fsS --connect-timeout 3 --max-time 10 -u "$auth" \
+            -X POST --data-urlencode "offlineMessage=$reason" \
+            "$node_url/toggleOffline" >/dev/null
+        fi
+        echo "${cfg.agentName}: marked offline ($reason)"
+        ;;
+      on)
+        if [ "$temp_offline" != "true" ]; then
+          exit 0
+        fi
+        if [ "''${1:-}" = "--if-wow" ] && [ "$current_reason" != "$wow_reason" ]; then
+          exit 0
+        fi
+        crumb="$(fetch_crumb)"
+        if [ -n "$crumb" ]; then
+          ${pkgs.curl}/bin/curl -fsS --connect-timeout 3 --max-time 10 -u "$auth" \
+            -H "$crumb" -X POST "$node_url/toggleOffline" >/dev/null
+        else
+          ${pkgs.curl}/bin/curl -fsS --connect-timeout 3 --max-time 10 -u "$auth" \
+            -X POST "$node_url/toggleOffline" >/dev/null
+        fi
+        echo "${cfg.agentName}: back online"
+        ;;
+      *)
+        echo "Usage: jenkins-${cfg.agentName} {status|off [reason]|on [--if-wow]}" >&2
+        exit 2
+        ;;
+    esac
+  '';
 in
 {
   options.services.jenkinsAgent = {
@@ -86,6 +182,8 @@ in
     };
 
     nix.settings.allowed-users = [ agentUser ];
+
+    environment.systemPackages = [ agentCtl ];
 
     systemd.tmpfiles.rules = [
       "d /etc/jenkins-agent 0750 root ${agentGroup} -"

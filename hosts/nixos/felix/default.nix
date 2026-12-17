@@ -33,10 +33,9 @@
     # Privileged root-only GCS -> sanitized local Conductly DB snapshot loader
     ../../../modules/nixos/atlas-db-snapshot-loader.nix
 
-    # Single Jenkins controller + local high-throughput agent (WoW-gated) — ATL-495
+    # Single Jenkins controller + local high-throughput agent (event-driven WoW pause via wow.nix/atlas-wow.nix) — ATL-495
     ../../../modules/nixos/jenkins-controller.nix
     ../../../modules/nixos/jenkins-agent.nix
-    ../../../modules/nixos/jenkins-wow-gate.nix
 
     # Nightly unattended nix flake update -> build -> commit -> nixos-rebuild switch
     ../../../modules/nixos/nightly-update.nix
@@ -162,12 +161,6 @@
       memoryHigh = "40G";
       memoryMax = "48G";
       oomScoreAdj = 300;
-    };
-
-    jenkinsWowGate = {
-      enable = true;
-      agentName = "felix-worker";
-      controllerUrl = "http://127.0.0.1:8080";
     };
   };
 
