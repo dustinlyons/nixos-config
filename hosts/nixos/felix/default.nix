@@ -136,9 +136,10 @@
     '';
   };
 
-  # Atlas on the tailnet: the web app at /, its live updates (Reverb) at /app
+  # Atlas on the tailnet: the web app at /, its live updates (Reverb) at /app.
+  # Only the HMAC-signed Sentry webhook path is exposed publicly via Funnel on :10000.
   systemd.services.atlas-tailscale-serve = {
-    description = "Serve Atlas on the tailnet";
+    description = "Serve Atlas on the tailnet and funnel Sentry webhook";
     after = [ "tailscaled.service" "tailscaled-set.service" ];
     wants = [ "tailscaled.service" ];
     wantedBy = [ "multi-user.target" ];
@@ -146,6 +147,7 @@
     script = ''
       tailscale serve --bg 8030
       tailscale serve --bg --set-path /app http://127.0.0.1:8031/app
+      tailscale funnel --bg --https=10000 --set-path /api/webhooks/sentry/v1 http://127.0.0.1:8030/api/webhooks/sentry/v1
     '';
     serviceConfig = {
       Type = "oneshot";
