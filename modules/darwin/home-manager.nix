@@ -76,7 +76,7 @@ in
       { path = "/System/Applications/Photos.app/"; }
       { path = "/System/Applications/Photo Booth.app/"; }
       { path = "/System/Applications/TV.app/"; }
-      { path = "${pkgs.jetbrains.phpstorm}/Applications/PhpStorm.app/"; }
+      { path = "${pkgs.phpstorm}/Applications/PhpStorm.app/"; }
       { path = "/Applications/TablePlus.app/"; }
       { path = "/Applications/Claude.app/"; }
       { path = "/Applications/Discord.app/"; }

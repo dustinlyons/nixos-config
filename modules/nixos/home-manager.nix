@@ -213,7 +213,7 @@ in
           horizontal-align = mkLiteral "0.0";
         };
       };
-      extraConfig = {
+      settings = {
         show-icons = true;
         icon-theme = "breeze-dark";
         display-drun = "Applications";

@@ -56,7 +56,6 @@ with pkgs; [
 
   # G
   gam # Google Workspace admin CLI (GAM7); setup + usage in ~/.claude/skills/gam
-  gemini-cli # Google Gemini CLI
   go # Go
   gcc # GNU Compiler Collection
   gh # GitHub CLI

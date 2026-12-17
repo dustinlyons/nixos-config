@@ -58,9 +58,9 @@ in
       # Hub / Electron-style deps
       cups gtk3 expat libxkbcommon krb5 alsa-lib nss nspr libdrm libgbm atk
       dbus at-spi2-core pango cairo
-      xorg.libXcomposite xorg.libXext xorg.libXdamage xorg.libXfixes
-      xorg.libxcb xorg.libxshmfence xorg.libXScrnSaver xorg.libXtst
-      xorg.libXrandr xorg.libXi xorg.libXrender xorg.libXcursor xorg.libX11
+      libxcomposite libxext libxdamage libxfixes
+      libxcb libxshmfence libxscrnsaver libxtst
+      libxrandr libxi libxrender libxcursor libx11
       libva openssl libnotify libuuid libsecret udev libappindicator wayland
       icu libpulseaudio
       # Editor deps

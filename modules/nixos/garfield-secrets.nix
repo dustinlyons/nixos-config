@@ -12,6 +12,7 @@
 # their secrets during early boot, before any user logs in.
 {
   imports = [
+    ../shared/agenix.nix
     ../shared/atlas-data-check-secrets.nix
     ../shared/atlas-logs-secrets.nix
     ../shared/atlas-db-snapshot-secrets.nix

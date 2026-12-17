@@ -12,6 +12,7 @@
 # are added to nix-secrets, declare them here targeting /etc/restic/*.
 {
   imports = [
+    ../shared/agenix.nix
     ../shared/atlas-data-check-secrets.nix
     ../shared/atlas-logs-secrets.nix
     ../shared/atlas-db-snapshot-secrets.nix
