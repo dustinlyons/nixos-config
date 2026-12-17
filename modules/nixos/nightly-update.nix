@@ -92,7 +92,7 @@ let
         as_user git checkout -- flake.lock 2>/dev/null || true
       }
 
-      build_dir="$(mktemp -d /tmp/nixos-nightly-build.XXXXXX)"
+      build_dir="$(as_user mktemp -d /tmp/nixos-nightly-build.XXXXXX)"
       trap 'rm -rf "$build_dir"' EXIT
 
       echo "Running nix flake update in ${repo}..."
