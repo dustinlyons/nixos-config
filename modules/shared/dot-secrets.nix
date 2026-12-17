@@ -26,6 +26,7 @@ let
     "attio-api-key"
     "cloudways-api-key"
     "cloudways-email"
+    "conductly-ops.env"
     "conductly-password"
     "conductly-staging-qa.env"
     "dataforseo.json"

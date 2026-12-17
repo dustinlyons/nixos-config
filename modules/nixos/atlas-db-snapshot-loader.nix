@@ -323,6 +323,16 @@ os.replace(tmp, path)
       DB_HOSTNAME="$(lmysql -N -e 'SELECT @@hostname' 2>/dev/null || true)"
       [ -n "$DB_HOSTNAME" ] || fail "mariadb_unavailable" "Cannot reach local MariaDB at $LOCAL_HOST:$LOCAL_PORT"
       [ "$DB_HOSTNAME" = "$(uname -n)" ] || fail "unsafe_db_host" "MariaDB reports host '$DB_HOSTNAME' != '$(uname -n)'"
+
+      # Ensure LOCAL_USER can create/drop/rename the staging and swap databases.
+      # Conductly's devenv MariaDB grants `app`@`localhost` privileges per-database,
+      # so a fresh datadir lacks grants on conductly_snapshot_incoming/_old until
+      # granted by local passwordless root.
+      mariadb --skip-ssl -h "$LOCAL_HOST" -P "$LOCAL_PORT" -u root -e \
+        "GRANT ALL PRIVILEGES ON \`$STAGING_DB\`.* TO '$LOCAL_USER'@'localhost';
+         GRANT ALL PRIVILEGES ON \`$OLD_DB\`.* TO '$LOCAL_USER'@'localhost';
+         FLUSH PRIVILEGES;" >/dev/null 2>&1 || true
+
       DB_READY=1
 
       PHP_BIN="${pkgs.php84}/bin/php"
