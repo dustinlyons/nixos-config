@@ -157,6 +157,7 @@
       enable = true;
       agentName = "felix-worker";
       controllerUrl = "http://127.0.0.1:8080";
+      snapshotsDir = "/var/lib/conductly-snapshots";
       cpuQuota = "1800%"; # Leave 6 of 24 threads for Atlas + desktop responsiveness
       memoryHigh = "40G";
       memoryMax = "48G";

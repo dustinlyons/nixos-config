@@ -36,6 +36,8 @@ let
   stagingDb = "conductly_snapshot_incoming";
   oldDb = "conductly_snapshot_old";
   keepSanitized = 3;
+  sharedSnapshotDir = "/var/lib/conductly-snapshots";
+  sharedSnapshotGroup = "conductly-snapshots";
 
   pythonWithGcs = pkgs.python3.withPackages (ps: with ps; [
     cryptography
@@ -207,6 +209,8 @@ let
       STAGING_DB="${stagingDb}"
       OLD_DB="${oldDb}"
       SNAPSHOT_DIR="$REPO/storage/app/db-snapshots"
+      SHARED_SNAPSHOT_DIR="${sharedSnapshotDir}"
+      SHARED_SNAPSHOT_GROUP="${sharedSnapshotGroup}"
       RUNTIME_DIR="''${RUNTIME_DIRECTORY:-/run/atlas-db-snapshot-loader}"
       RAW_FILE="$RUNTIME_DIR/raw-production-backup.sql.gz"
       START_EPOCH="$(date +%s)"
@@ -278,11 +282,58 @@ os.replace(tmp, path)
 
       cleanup() {
         rm -f "$RAW_FILE"
+        rm -f "$SHARED_SNAPSHOT_DIR"/conductly-sanitized-*.tmp.$$ 2>/dev/null || true
         if [ "$DB_READY" = "1" ]; then
           lmysql -e "DROP DATABASE IF EXISTS \`$STAGING_DB\`; DROP DATABASE IF EXISTS \`$OLD_DB\`;" >/dev/null 2>&1 || true
         fi
       }
       trap cleanup EXIT
+
+      publish_shared_snapshots() {
+        install -d -m 0750 -o root -g "$SHARED_SNAPSHOT_GROUP" "$SHARED_SNAPSHOT_DIR"
+        rm -f "$SHARED_SNAPSHOT_DIR"/conductly-sanitized-*.tmp.*
+
+        local -a keep_names=()
+        local src base dst tmp existing k keep
+        while IFS= read -r src; do
+          [ -n "$src" ] || continue
+          base="$(basename "$src")"
+          keep_names+=("$base")
+          dst="$SHARED_SNAPSHOT_DIR/$base"
+          if [ ! -f "$dst" ] || [ "$src" -nt "$dst" ] || [ "$(stat -c %s "$src")" != "$(stat -c %s "$dst")" ]; then
+            tmp="$dst.tmp.$$"
+            cp --preserve=timestamps -f "$src" "$tmp"
+            chown "root:$SHARED_SNAPSHOT_GROUP" "$tmp"
+            chmod 0640 "$tmp"
+            mv -f "$tmp" "$dst"
+          else
+            chown "root:$SHARED_SNAPSHOT_GROUP" "$dst"
+            chmod 0640 "$dst"
+          fi
+        done < <(
+          find "$SNAPSHOT_DIR" -maxdepth 1 -type f -name 'conductly-sanitized-*.sql.gz' -printf '%T@ %p\n' 2>/dev/null \
+            | sort -rn \
+            | head -n "${toString keepSanitized}" \
+            | cut -d' ' -f2-
+        )
+
+        while IFS= read -r existing; do
+          [ -n "$existing" ] || continue
+          base="$(basename "$existing")"
+          keep=0
+          if [ "''${#keep_names[@]}" -gt 0 ]; then
+            for k in "''${keep_names[@]}"; do
+              if [ "$k" = "$base" ]; then
+                keep=1
+                break
+              fi
+            done
+          fi
+          if [ "$keep" -eq 0 ]; then
+            rm -f "$existing"
+          fi
+        done < <(find "$SHARED_SNAPSHOT_DIR" -maxdepth 1 -type f -name 'conductly-sanitized-*.sql.gz' 2>/dev/null)
+      }
 
       fail() {
         local status="$1"
@@ -370,6 +421,7 @@ os.replace(tmp, path)
       LATEST_EXPORT="$(find "$SNAPSHOT_DIR" -maxdepth 1 -type f -name 'conductly-sanitized-*.sql.gz' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2- || true)"
 
       if [ "$FORCE_REFRESH" != "1" ] && [ "$CURRENT_OBJECT" = "$LAST_OBJECT" ] && [ "$EXISTING_TABLES" -ge 100 ] && [ -n "$LATEST_EXPORT" ]; then
+        publish_shared_snapshots
         echo "Already up to date with $CURRENT_OBJECT ($EXISTING_TABLES tables); skipping."
         write_status "true" "skipped_no_new_dump" "" "$EXISTING_TABLES" "$LATEST_EXPORT"
         exit 0
@@ -485,6 +537,9 @@ if not (data.get("ok") is True and not data.get("leaks_remaining") and data.get(
         | cut -d' ' -f2- \
         | while IFS= read -r old_export; do [ -n "$old_export" ] && rm -f "$old_export"; done
 
+      # Publish verified sanitized exports to the shared read-only directory for Jenkins rehearsals.
+      publish_shared_snapshots
+
       # 8. Swap sanitized staging DB into LOCAL_DB atomically when no views/triggers/routines exist.
       lmysql -e "CREATE DATABASE IF NOT EXISTS \`$LOCAL_DB\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
       NON_TABLE_COUNT="$(lmysql -N -e "
@@ -577,6 +632,16 @@ if not (data.get("ok") is True and not data.get("leaks_remaining") and data.get(
 in
 {
   environment.systemPackages = [ cliWrapper ];
+
+  users.groups.${sharedSnapshotGroup} = {};
+  users.users.${user}.extraGroups = [ sharedSnapshotGroup ];
+  services.jenkins.extraGroups = lib.mkIf config.services.jenkins.enable [ sharedSnapshotGroup ];
+
+  systemd.tmpfiles.settings."10-conductly-snapshots".${sharedSnapshotDir}.d = {
+    user = "root";
+    group = sharedSnapshotGroup;
+    mode = "0750";
+  };
 
   # Narrow, zero-argument NOPASSWD rules so Dustin and Atlas's `/product/environments`
   # refresh control can trigger sanitized snapshot refreshes without ever accessing

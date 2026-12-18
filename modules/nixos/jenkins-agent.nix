@@ -210,17 +210,33 @@ in
       default = 300;
       description = "OOM score adjustment so build jobs yield to core system services under pressure.";
     };
+
+    snapshotsDir = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "/var/lib/conductly-snapshots";
+      description = ''
+        Optional host directory of verified sanitized Conductly DB snapshots to
+        expose read-only inside the agent's mount namespace at
+        /var/lib/jenkins/conductly-snapshots while masking controller files in
+        /var/lib/jenkins behind a read-only tmpfs.
+      '';
+    };
   };
 
   config = mkIf cfg.enable {
     virtualisation.docker.enable = mkDefault true;
 
-    users.groups.${agentGroup} = {};
+    users.groups = {
+      ${agentGroup} = {};
+    } // optionalAttrs (cfg.snapshotsDir != null) {
+      conductly-snapshots = {};
+    };
     users.users.${agentUser} = {
       isSystemUser = true;
       description = "Jenkins Build Agent";
       group = agentGroup;
-      extraGroups = [ "docker" ];
+      extraGroups = [ "docker" ] ++ optional (cfg.snapshotsDir != null) "conductly-snapshots";
       home = cfg.workDir;
       createHome = true;
     } // optionalAttrs cfg.sshMode {
@@ -237,6 +253,14 @@ in
     systemd.tmpfiles.rules =
       optionals (!cfg.sshMode) [ "d /etc/jenkins-agent 0750 root ${agentGroup} -" ]
       ++ [ "d ${cfg.workDir} 0750 ${agentUser} ${agentGroup} -" ];
+
+    systemd.tmpfiles.settings = optionalAttrs (cfg.snapshotsDir != null) {
+      "10-conductly-snapshots".${cfg.snapshotsDir}.d = {
+        user = "root";
+        group = "conductly-snapshots";
+        mode = "0750";
+      };
+    };
 
     # Ensure the Docker bridge network Conductly's Jenkinsfiles expect (`lab-net`) exists.
     systemd.services.jenkins-agent-docker-network = {
@@ -306,7 +330,11 @@ in
       }
       // optionalAttrs (cfg.cpuQuota != null) { CPUQuota = cfg.cpuQuota; }
       // optionalAttrs (cfg.memoryHigh != null) { MemoryHigh = cfg.memoryHigh; }
-      // optionalAttrs (cfg.memoryMax != null) { MemoryMax = cfg.memoryMax; };
+      // optionalAttrs (cfg.memoryMax != null) { MemoryMax = cfg.memoryMax; }
+      // optionalAttrs (cfg.snapshotsDir != null) {
+        TemporaryFileSystem = [ "/var/lib/jenkins:ro" ];
+        BindReadOnlyPaths = [ "${cfg.snapshotsDir}:/var/lib/jenkins/conductly-snapshots" ];
+      };
     };
   };
 }
