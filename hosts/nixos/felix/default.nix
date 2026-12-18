@@ -5,6 +5,7 @@
 # services, lead scraper, and nightly restic backups to garfield + GCS.
 {
   imports = [
+    ../../../modules/shared/atlas-logs-secrets.nix
     ../../../modules/nixos/workstation.nix
 
     # Always-on dev environments in tmux on login
