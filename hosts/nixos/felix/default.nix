@@ -11,13 +11,17 @@
     # Always-on dev environments in tmux on login
     ../../../modules/nixos/systemd.nix
 
-    # WoW chat-log watcher, WoW tooling & auction house collector timer
+    # WoW chat-log watcher, WoW tooling, auction house collector & Atlas Request sync
     ../../../modules/nixos/wow-chat-watch.nix
     ../../../modules/nixos/wow.nix
     ../../../modules/nixos/margin.nix
+    ../../../modules/nixos/atlas-wow.nix
 
     # Lead pipeline (~/src/scraper): Postgres + the `leads` user service
     ../../../modules/nixos/leads.nix
+
+    # Atlas 3.0 (~/src/atlas): the nine always-on user services
+    ../../../modules/nixos/atlas.nix
 
     # Meshy -> Blender -> Unity pipeline: Unity Hub + Unity CLI + nix-ld + Blender
     ../../../modules/nixos/game-dev.nix
@@ -25,6 +29,12 @@
     # Nightly restic backups of ~ to garfield and Google Cloud Storage, with database
     # dumps, freshness checks and a monthly restore test
     ../../../modules/nixos/offsite-backup.nix
+
+    # Privileged root-only GCS -> sanitized local Conductly DB snapshot loader
+    ../../../modules/nixos/atlas-db-snapshot-loader.nix
+
+    # Nightly unattended nix flake update -> build -> commit -> nixos-rebuild switch
+    ../../../modules/nixos/nightly-update.nix
   ];
 
   networking.hostName = "felix";
@@ -130,9 +140,10 @@
     '';
   };
 
-  # Atlas on the tailnet: the web app at /, its live updates (Reverb) at /app
+  # Atlas on the tailnet: the web app at /, its live updates (Reverb) at /app.
+  # Only the HMAC-signed Sentry webhook path is exposed publicly via Funnel on :10000.
   systemd.services.atlas-tailscale-serve = {
-    description = "Serve Atlas on the tailnet";
+    description = "Serve Atlas on the tailnet and funnel Sentry webhook";
     after = [ "tailscaled.service" "tailscaled-set.service" ];
     wants = [ "tailscaled.service" ];
     wantedBy = [ "multi-user.target" ];
@@ -140,6 +151,7 @@
     script = ''
       tailscale serve --bg 8030
       tailscale serve --bg --set-path /app http://127.0.0.1:8031/app
+      tailscale funnel --bg --https=10000 --set-path /api/webhooks/sentry/v1 http://127.0.0.1:8030/api/webhooks/sentry/v1
     '';
     serviceConfig = {
       Type = "oneshot";

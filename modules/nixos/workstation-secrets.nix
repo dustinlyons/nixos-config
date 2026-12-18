@@ -11,6 +11,20 @@
 # Once ATL-15 restic credentials (/etc/restic/password, gcs-repository, gcs.env, gcs-key.json)
 # are added to nix-secrets, declare them here targeting /etc/restic/*.
 {
+  imports = [
+    ../shared/agenix.nix
+    ../shared/dot-secrets.nix
+    ../shared/atlas-data-check-secrets.nix
+    ../shared/atlas-db-snapshot-secrets.nix
+  ];
+
+  systemd.tmpfiles.rules = [
+    "d /home/${user}/.secrets 0700 ${user} users -"
+    "d /etc/atlas-db-snapshot 0700 root root -"
+    # Remove legacy user-readable symlink now that the raw DB backup GCS key is root-only.
+    "r /home/${user}/.secrets/atlas-db-snapshot-gcs-key.json - - - -"
+  ];
+
   age.identityPaths = [
     "/etc/ssh/ssh_host_ed25519_key"
     "/home/${user}/.ssh/id_ed25519_agenix"

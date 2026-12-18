@@ -2,7 +2,7 @@
 
 let
   # Define the base Emacs package to use
-  emacsPackage = if pkgs.stdenv.isDarwin
+  emacsPackage = if pkgs.stdenv.hostPlatform.isDarwin
     then pkgs.emacs
     else pkgs.emacs-unstable-pgtk;
 

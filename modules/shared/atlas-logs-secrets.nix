@@ -1,8 +1,15 @@
-{ pkgs, lib, secrets, user, ... }:
+{ pkgs, lib, secrets, user ? "dustin", ... }:
 
-# Enable only after Dustin encrypts the production reader key and the
-# secrets input is updated. Keep the home-directory link out of backups
-# of regular files by letting agenix manage the target at runtime.
+# agenix-managed read-only credentials for Conductly production logs (ATL-279 / CON-1685).
+#
+# Deployed identically across all Atlas-capable hosts:
+#   - Felix via hosts/nixos/felix/default.nix (Dell is excluded)
+#   - NixOS server (garfield) via modules/nixos/garfield-secrets.nix
+#   - macOS hosts (MacBook Pro, future Mac mini) via modules/darwin/secrets.nix
+#
+# Guarded by builtins.pathExists so builds stay green before atlas-logs-gcs-key.age
+# is encrypted and locked in flake.lock. Uses symlink = true so restic backups of
+# regular files under ~ do not copy decrypted key material.
 let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   homeDir = if isDarwin then "/Users/${user}" else "/home/${user}";

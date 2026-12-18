@@ -16,6 +16,10 @@
 # session left its Wine server or wrappers behind, the launcher shuts those
 # down first.
 #
+# The launcher also refuses to start while Conductly's release gate is running
+# (see gate_lock below). Battle.net alone does not block the gate. The Steam
+# shortcut does not go through this launcher, so it is not blocked.
+#
 # The icon is the WoW Forever icon, extracted from _forever_/Wow.exe with
 # icoutils (wrestool -x -t 14, then icotool -x -i 6 for the 256px image).
 
@@ -28,6 +32,18 @@ let
       ${pkgs.libnotify}/bin/notify-send --app-name="World of Warcraft" \
         --icon=wow-forever "World of Warcraft" "$1"
     }
+
+    # Start the on-demand Atlas Request sync companion (exits cleanly after WoW closes).
+    ${pkgs.systemd}/bin/systemctl --user start atlas-wow.service 2>/dev/null || true
+
+    # Conductly's bin/release-gate holds this lock for the whole test run and
+    # needs every core. Opening the lock without waiting tells us whether it is
+    # held; the lock is released again when the subshell exits.
+    gate_lock="''${XDG_RUNTIME_DIR:-/tmp}/release-gate.lock"
+    if [ -e "$gate_lock" ] && ! ( ${pkgs.util-linux}/bin/flock -n 9 ) 9<"$gate_lock"; then
+      notify "The release gate is running. Try again when it finishes."
+      exit 0
+    fi
 
     # Match the process name, not the full command line (-f): the umu/proton
     # wrappers carry "Battle.net.exe --exec=launch WoW" in their arguments and

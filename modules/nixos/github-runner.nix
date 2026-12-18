@@ -9,8 +9,12 @@ let
   ciUser = "lab-ci";
   ciGroup = "lab-ci";
 
-  # Custom GitHub runner image with PHP 8.2
-  runnerImage = "github-runner-php82:latest";
+  # Custom GitHub runner image, built from ./github-runner/Dockerfile on this
+  # host (see the build line at the top of that file). PHP 8.4 since CON-9077;
+  # github-runner-php82:latest stays on the host as the rollback: point this
+  # back at it and rebuild. Jenkins (conductly's Jenkinsfiles, CI_IMAGE) picks
+  # its image separately.
+  runnerImage = "github-runner-php84:latest";
 
   # The host's `docker` group, handed to the container as a supplementary
   # group so the (non-root) runner user inside can open the bind-mounted
@@ -35,7 +39,8 @@ let
   ciRunners = map (n: {
     id = toString n;
     name = "lab-runner-${toString n}";
-    labels = "self-hosted,docker,lab,runner-${toString n},php,nodejs,playwright,php82,ci";
+    labels = "self-hosted,docker,lab,runner-${toString n},php,nodejs,playwright,php84,ci";
+    pool = "ci";
   }) (lib.range 1 cfg.runnerCount);
 
   # Deploy runners share the same image (composer/php/bin maestro all work) but
@@ -45,9 +50,51 @@ let
     id = "deploy-${toString n}";
     name = "lab-deploy-runner-${toString n}";
     labels = "self-hosted,docker,lab,deploy";
+    pool = "deploy";
   }) (lib.range 1 cfg.deployRunnerCount);
 
   allRunners = ciRunners ++ deployRunners;
+
+  # `docker run` resource flags for one runner. The job's steps run inside the
+  # runner container itself (the workflows use no `container:` key), so a cap
+  # here covers PHPStan/Pest/Playwright processes the job starts.
+  # --oom-score-adj makes the kernel pick a runner job over Jenkins or the
+  # host's services if the box still runs out of memory.
+  resourceFlags = runner:
+    let
+      limits = if runner.pool == "deploy" then cfg.deployLimits else cfg.ciLimits;
+    in
+    lib.concatStringsSep " " (
+      lib.optional (limits.memory != null) "--memory ${limits.memory}"
+      ++ lib.optional (limits.memory != null && limits.memorySwap != null) "--memory-swap ${limits.memorySwap}"
+      ++ lib.optional (limits.cpus != null) "--cpus ${limits.cpus}"
+      ++ [ "--oom-score-adj ${toString cfg.oomScoreAdj}" ]
+    );
+
+  limitsOption = pool: {
+    memory = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "4g";
+      description = "Hard memory cap for each ${pool} runner container (docker --memory). null = unlimited.";
+    };
+    memorySwap = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "6g";
+      description = ''
+        Memory plus swap each ${pool} runner container may use (docker
+        --memory-swap). Set above `memory` so a job that overshoots slows down
+        in swap instead of being killed. Ignored when `memory` is null.
+      '';
+    };
+    cpus = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "6";
+      description = "CPU cap for each ${pool} runner container (docker --cpus). null = unlimited.";
+    };
+  };
 
   # Generate systemd services for each runner
   generateRunnerService = runner: {
@@ -135,6 +182,7 @@ let
               --name github-runner-${runner.id} \
               --network lab-net \
               --privileged \
+              ${resourceFlags runner} \
               --group-add ${dockerGid} \
               -v /var/run/docker.sock:/var/run/docker.sock \
               -v /tmp/runner-work-${runner.id}:/tmp/runner-work-${runner.id} \
@@ -151,6 +199,7 @@ let
               --name github-runner-${runner.id} \
               --network lab-net \
               --privileged \
+              ${resourceFlags runner} \
               --group-add ${dockerGid} \
               -v /var/run/docker.sock:/var/run/docker.sock \
               -v /tmp/runner-work-${runner.id}:/tmp/runner-work-${runner.id} \
@@ -194,6 +243,19 @@ in
         reserved for the staging/production deploy workflows so a deploy never
         queues behind a long CI job. Deploys are SSH/rsync-bound and short, so
         one is normally enough.
+      '';
+    };
+
+    ciLimits = limitsOption "ci";
+    deployLimits = limitsOption "deploy";
+
+    oomScoreAdj = mkOption {
+      type = types.ints.between (-1000) 1000;
+      default = 500;
+      description = ''
+        OOM score adjustment for runner containers. Positive values make the
+        kernel kill a runner job before host services (Jenkins, databases) when
+        the whole box runs out of memory.
       '';
     };
 

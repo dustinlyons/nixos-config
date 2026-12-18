@@ -2,9 +2,19 @@
 
 let user = "dustin"; in
 {
+  imports = [
+    ../shared/agenix.nix
+    ../shared/dot-secrets.nix
+    ../shared/atlas-data-check-secrets.nix
+    ../shared/atlas-logs-secrets.nix
+    ../shared/atlas-db-snapshot-secrets.nix
+  ];
+
   age = {
     identityPaths = [
+      "/Users/${user}/.ssh/id_ed25519_agenix"
       "/Users/${user}/.ssh/id_ed25519"
+      "/etc/ssh/ssh_host_ed25519_key"
     ];
 
     secrets = {

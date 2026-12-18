@@ -151,6 +151,11 @@ let
     "${home}/.config/discord"
     "${home}/.config/CurseForge"
 
+    # Cloud-mounted filesystems (already stored in Google Drive; root cannot
+    # lstat user FUSE mounts without allow_other, causing restic to exit 3
+    # even with --one-file-system)
+    "${home}/GoogleDrive"
+
     # Live database files; the copies in ${dumps} are backed up instead
     "${home}/.local/share/atlas/mariadb"
     "${home}/.local/share/atlas-3/mariadb"

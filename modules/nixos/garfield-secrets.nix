@@ -1,4 +1,4 @@
-{ secrets, ... }:
+{ secrets, user, ... }:
 
 # agenix-managed secrets for garfield.
 #
@@ -11,6 +11,21 @@
 # Decryption identity: the host key. System services (n8n, github-runner) need
 # their secrets during early boot, before any user logs in.
 {
+  imports = [
+    ../shared/agenix.nix
+    ../shared/dot-secrets.nix
+    ../shared/atlas-data-check-secrets.nix
+    ../shared/atlas-logs-secrets.nix
+    ../shared/atlas-db-snapshot-secrets.nix
+  ];
+
+  systemd.tmpfiles.rules = [
+    "d /home/${user}/.secrets 0700 ${user} users -"
+    "d /etc/atlas-db-snapshot 0700 root root -"
+    # Remove legacy user-readable symlink now that the raw DB backup GCS key is root-only.
+    "r /home/${user}/.secrets/atlas-db-snapshot-gcs-key.json - - - -"
+  ];
+
   age.identityPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
 
   age.secrets = {
