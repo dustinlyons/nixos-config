@@ -11,6 +11,8 @@
       description = "Start conductly development environment in tmux";
       wantedBy = [ "default.target" ];
       after = [ "graphical-session.target" ];
+      # A restart takes down the local MariaDB under any running checks (ATL-448).
+      restartIfChanged = false;
       serviceConfig = {
         Type = "forking";
         ExecStart = "${pkgs.writeShellScript "start-conductly" ''
