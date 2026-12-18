@@ -26,11 +26,8 @@ in
     # n8n workflow automation for GTM pipeline
     ../../../modules/nixos/n8n.nix
 
-    # Jenkins CI (LAN-only vhost; nginx base is n8n.nix) — remove after ATL-495 cutover to felix
-    ../../../modules/nixos/jenkins.nix
-
-    # Jenkins overflow/fallback agent connected to felix's controller (ATL-495).
-    # Stays dormant via ConditionPathExists until /etc/jenkins-agent/secret is installed.
+    # Jenkins overflow/fallback SSH build agent launched by felix's controller (ATL-495).
+    # Note: old standalone Jenkins controller (jenkins.nix) retired after cutover to felix.
     ../../../modules/nixos/jenkins-agent.nix
 
     # LAN-only HTTP host for AppImage binaries (fetched by other hosts at build time)
@@ -414,13 +411,15 @@ in
     '';
   };
 
-  # Secondary/overflow Jenkins agent connected to felix's controller (ATL-495).
-  # Dormant until /etc/jenkins-agent/secret is created during cutover.
+  # Secondary/overflow Jenkins SSH build agent launched from felix's controller (ATL-495).
+  # Controller initiates SSH (Client VLAN -> Server VLAN) so garfield needs no reverse firewall hole.
   services.jenkinsAgent = {
     enable = true;
+    sshMode = true;
     agentName = "garfield-worker";
-    controllerUrl = "http://192.168.0.169:8081";
-    oomScoreAdj = 500;
+    authorizedKeys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILx9gqtFtQS0XqyIWhHE5fmz9kgI2PrF+Q4yaJpPTCEA jenkins-controller@felix-to-garfield-worker"
+    ];
   };
 
   system.stateVersion = "25.05";

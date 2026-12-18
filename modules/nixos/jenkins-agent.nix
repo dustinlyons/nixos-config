@@ -7,6 +7,33 @@ let
   agentUser = "jenkins-agent";
   agentGroup = "jenkins-agent";
 
+  agentPackages = [
+    pkgs.bashInteractive
+    pkgs.coreutils
+    pkgs.findutils
+    pkgs.diffutils
+    pkgs.gnugrep
+    pkgs.gnused
+    pkgs.gawk
+    pkgs.gnutar
+    pkgs.gzip
+    pkgs.bzip2
+    pkgs.xz
+    pkgs.zip
+    pkgs.unzip
+    pkgs.which
+    pkgs.git
+    pkgs.openssh
+    pkgs.curl
+    pkgs.wget
+    cfg.javaPackage
+    pkgs.nodejs
+    pkgs.php83
+    pkgs.php83Packages.composer
+    pkgs.nix
+    pkgs.docker
+  ];
+
   # Manual + WoW-launcher CLI helper to pause/resume this Jenkins agent with zero polling.
   # Usage: jenkins-agent-ctl off [reason] | on [--if-wow] | status
   agentCtl = pkgs.writeShellScriptBin "jenkins-${cfg.agentName}" ''
@@ -105,12 +132,29 @@ let
 in
 {
   options.services.jenkinsAgent = {
-    enable = mkEnableOption "Jenkins inbound WebSocket build agent";
+    enable = mkEnableOption "Jenkins build agent (WebSocket inbound or SSH-launched)";
+
+    sshMode = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        When true, run as a controller-initiated SSH Build Agent instead of an
+        outbound WebSocket daemon (no controller->LAN reverse connectivity or
+        /etc/jenkins-agent/secret required).
+      '';
+    };
+
+    authorizedKeys = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      description = "SSH public keys allowed to log in as jenkins-agent when sshMode = true.";
+    };
 
     controllerUrl = mkOption {
       type = types.str;
+      default = "";
       example = "http://127.0.0.1:8080";
-      description = "Base URL of the Jenkins controller (e.g. http://127.0.0.1:8080 or http://192.168.0.169:8081).";
+      description = "Base URL of the Jenkins controller (used when sshMode = false).";
     };
 
     agentName = mkOption {
@@ -174,21 +218,25 @@ in
     users.groups.${agentGroup} = {};
     users.users.${agentUser} = {
       isSystemUser = true;
-      description = "Jenkins Inbound Build Agent";
+      description = "Jenkins Build Agent";
       group = agentGroup;
       extraGroups = [ "docker" ];
       home = cfg.workDir;
       createHome = true;
+    } // optionalAttrs cfg.sshMode {
+      shell = pkgs.bashInteractive;
+      openssh.authorizedKeys.keys = cfg.authorizedKeys;
     };
 
     nix.settings.allowed-users = [ agentUser ];
 
-    environment.systemPackages = [ agentCtl ];
+    environment.systemPackages =
+      optionals (!cfg.sshMode) [ agentCtl ]
+      ++ optionals cfg.sshMode agentPackages;
 
-    systemd.tmpfiles.rules = [
-      "d /etc/jenkins-agent 0750 root ${agentGroup} -"
-      "d ${cfg.workDir} 0750 ${agentUser} ${agentGroup} -"
-    ];
+    systemd.tmpfiles.rules =
+      optionals (!cfg.sshMode) [ "d /etc/jenkins-agent 0750 root ${agentGroup} -" ]
+      ++ [ "d ${cfg.workDir} 0750 ${agentUser} ${agentGroup} -" ];
 
     # Ensure the Docker bridge network Conductly's Jenkinsfiles expect (`lab-net`) exists.
     systemd.services.jenkins-agent-docker-network = {
@@ -211,7 +259,7 @@ in
       };
     };
 
-    systemd.services.jenkins-agent = {
+    systemd.services.jenkins-agent = mkIf (!cfg.sshMode) {
       description = "Jenkins inbound WebSocket agent (${cfg.agentName})";
       after = [ "network-online.target" "docker.service" "jenkins-agent-docker-network.service" ]
         ++ optional config.services.jenkins.enable "jenkins.service";
@@ -222,32 +270,7 @@ in
         ConditionPathExists = cfg.secretFile;
       };
 
-      path = [
-        pkgs.bashInteractive
-        pkgs.coreutils
-        pkgs.findutils
-        pkgs.diffutils
-        pkgs.gnugrep
-        pkgs.gnused
-        pkgs.gawk
-        pkgs.gnutar
-        pkgs.gzip
-        pkgs.bzip2
-        pkgs.xz
-        pkgs.zip
-        pkgs.unzip
-        pkgs.which
-        pkgs.git
-        pkgs.openssh
-        pkgs.curl
-        pkgs.wget
-        cfg.javaPackage
-        pkgs.nodejs
-        pkgs.php83
-        pkgs.php83Packages.composer
-        pkgs.nix
-        pkgs.docker
-      ];
+      path = agentPackages;
 
       script = ''
         set -euo pipefail
