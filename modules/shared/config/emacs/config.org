@@ -1552,10 +1552,30 @@ It works as a fallback when LSP is not available or for languages without LSP su
     (setq markdown-fontify-code-blocks-natively t)
     ;; Enable inline code highlighting
     (setq markdown-enable-highlighting-syntax t)
+    ;; Hide **, backticks, #, and link URLs; toggle with M-x markdown-toggle-markup-hiding
+    (setq markdown-hide-markup t)
+    ;; Render headers in larger sizes
+    (setq markdown-header-scaling t)
     ;; Optional: customize faces for better visibility
     (custom-set-faces
      '(markdown-code-face ((t (:inherit fixed-pitch :background "#2d2d2d"))))
-     '(markdown-inline-code-face ((t (:inherit (font-lock-constant-face fixed-pitch) :background "#2d2d2d"))))))
+     '(markdown-inline-code-face ((t (:inherit (font-lock-constant-face fixed-pitch) :background "#2d2d2d"))))
+     ;; Tables inherit markdown-code-face; drop the code-block background
+     '(markdown-table-face ((t (:inherit fixed-pitch :background unspecified))))))
+
+  (defun my/markdown-align-tables ()
+    "Align every pipe table in the buffer."
+    (save-excursion
+      (goto-char (point-min))
+      (while (re-search-forward "^|" nil t)
+        (beginning-of-line)
+        (if (markdown-table-at-point-p)
+            (progn (markdown-table-align)
+                   (goto-char (markdown-table-end)))
+          (forward-line 1)))))
+
+  (add-hook 'markdown-mode-hook
+            (lambda () (add-hook 'before-save-hook #'my/markdown-align-tables nil t)))
 
   (add-to-list 'auto-mode-alist '("\\.mdx\\'" . markdown-mode))
 #+END_SRC
