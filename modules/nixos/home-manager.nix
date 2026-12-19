@@ -9,7 +9,7 @@
 {
   home = {
     enableNixpkgsReleaseCheck = false;
-    packages = import ./packages.nix { inherit pkgs lib userConfig; };
+    inherit (import ../../lib/packages.nix { inherit pkgs lib userConfig; }) packages;
     file = import ../shared/files.nix {
       inherit
         config

@@ -27,7 +27,7 @@ in
 
   homebrew = {
     enable = true;
-    casks = import ./casks.nix;
+    casks = userConfig.packages.casks or [ ];
     # Uncomment to remove unlisted Homebrew casks/brews on switch:
     # onActivation.cleanup = "uninstall";
 

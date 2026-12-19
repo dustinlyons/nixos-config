@@ -9,6 +9,16 @@ let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   isLinux = pkgs.stdenv.hostPlatform.isLinux;
 
+  # Current software selections, used as `apply` defaults so re-running it keeps them.
+  userPackages = userConfig.packages or { };
+  commonPackages = userPackages.common or [ ];
+  legacyTools = lib.concatMap (k: userConfig.tools.${k} or [ ]) [
+    "editors"
+    "agents"
+    "terminals"
+    "cli"
+  ];
+
   buildTarget =
     if isDarwin then
       ".#darwinConfigurations.${system}.system"
@@ -220,10 +230,10 @@ let
       desktop="${userConfig.features.desktop}"
       shell_choice="${userConfig.tools.shell}"
       multiplexer="${userConfig.tools.multiplexer}"
-      editors="${lib.concatStringsSep "," userConfig.tools.editors}"
-      agents="${lib.concatStringsSep "," userConfig.tools.agents}"
-      terminals="${lib.concatStringsSep "," userConfig.tools.terminals}"
-      cli_tools="${lib.concatStringsSep "," userConfig.tools.cli}"
+      packages="${lib.concatStringsSep "," (commonPackages ++ legacyTools)}"
+      linux_packages="${lib.concatStringsSep "," (userPackages.linux or [ ])}"
+      darwin_packages="${lib.concatStringsSep "," (userPackages.darwin or [ ])}"
+      casks="${lib.concatStringsSep "," (userPackages.casks or [ ])}"
       secrets="${lib.boolToString userConfig.features.secrets}"
       docker="${lib.boolToString userConfig.features.docker}"
       manage_dock="${lib.boolToString userConfig.hosts.darwin.manageDock}"
@@ -257,17 +267,17 @@ let
           --desktop) desktop="$2"; shift 2 ;;
           --shell) shell_choice="$2"; shift 2 ;;
           --multiplexer) multiplexer="$2"; shift 2 ;;
-          --editors) editors="$2"; shift 2 ;;
-          --agents) agents="$2"; shift 2 ;;
-          --terminals) terminals="$2"; shift 2 ;;
-          --cli) cli_tools="$2"; shift 2 ;;
+          --packages) packages="$2"; shift 2 ;;
+          --linux-packages) linux_packages="$2"; shift 2 ;;
+          --darwin-packages) darwin_packages="$2"; shift 2 ;;
+          --casks) casks="$2"; shift 2 ;;
           --secrets) secrets="$2"; shift 2 ;;
           --yes|-y) non_interactive=1; shift ;;
           --help|-h)
             cat <<'EOF'
       Usage: nix run .#apply [options]
 
-      Updates user.nix with your personal, host, and tool selections.
+      Updates user.nix with your personal, host, and software selections.
 
       Options:
         --username <user>        System username
@@ -280,10 +290,11 @@ let
         --desktop <profile>      none | kde | gnome | hyprland | niri
         --shell <shell>          zsh | fish | nushell
         --multiplexer <mux>      tmux | zellij | none
-        --editors <list|none>    Comma-separated: vim,neovim,emacs,helix,vscode,zed,cursor,antigravity-ide
-        --agents <list|none>     Comma-separated: claude-code,codex,antigravity,opencode,aider
-        --terminals <list|none>  Comma-separated: ghostty,alacritty,kitty,wezterm
-        --cli <list|none>        Comma-separated: lazygit,jujutsu,zoxide,atuin
+        --packages <list|none>   Comma-separated nixpkgs names for macOS and NixOS
+                                 (e.g. neovim,claude-code,ghostty,lazygit,ripgrep)
+        --linux-packages <list|none>   NixOS-only nixpkgs names
+        --darwin-packages <list|none>  macOS-only nixpkgs names
+        --casks <list|none>      Homebrew casks (macOS)
         --secrets <bool>         true | false
         -y, --yes                Non-interactive mode (accept defaults/flags)
       EOF
@@ -325,10 +336,7 @@ let
         }
         shell_choice="$(prompt_val "Shell (zsh|fish|nushell)" "$shell_choice")"
         multiplexer="$(prompt_val "Multiplexer (tmux|zellij|none)" "$multiplexer")"
-        editors="$(prompt_val "Editors (comma-separated or 'none')" "''${editors:-none}")"
-        agents="$(prompt_val "Coding agents (claude-code,codex,antigravity,opencode,aider or 'none')" "''${agents:-none}")"
-        terminals="$(prompt_val "Terminals (ghostty,alacritty,kitty,wezterm or 'none')" "''${terminals:-none}")"
-        cli_tools="$(prompt_val "Extra CLI tools (lazygit,jujutsu,zoxide,atuin or 'none')" "''${cli_tools:-none}")"
+        packages="$(prompt_val "Packages for all machines (comma-separated nixpkgs names or 'none')" "${"packages:-none"}")"
       fi
 
       case "$desktop" in
@@ -364,8 +372,7 @@ let
 
       format_nix_list() {
         local category="$1"
-        local allowed="$2"
-        local raw="$3"
+        local raw="$2"
         if [ -z "$raw" ] || [ "$raw" = "none" ]; then
           echo "[ ]"
           return 0
@@ -375,27 +382,27 @@ let
         for item in $raw; do
           item="$(echo "$item" | tr -d '[:space:]')"
           [ -z "$item" ] && continue
-          case " $allowed " in
-            *" $item "*) out="$out \"$item\"" ;;
-            *)
-              echo "ERROR: Invalid $category entry '$item'. Allowed: $allowed" >&2
+          case "$item" in
+            *[!A-Za-z0-9._+-]*|-*)
+              echo "ERROR: Invalid $category entry '$item'. Use a nixpkgs attribute name (letters, digits, . _ + -)." >&2
               exit 1
               ;;
           esac
+          out="$out \"$item\""
         done
         echo "$out ]"
       }
 
-      editors_nix="$(format_nix_list "editors" "vim neovim emacs helix vscode zed cursor antigravity-ide" "$editors")"
-      agents_nix="$(format_nix_list "agents" "claude-code codex antigravity opencode aider" "$agents")"
-      terminals_nix="$(format_nix_list "terminals" "ghostty alacritty kitty wezterm" "$terminals")"
-      cli_nix="$(format_nix_list "cli" "lazygit jujutsu zoxide atuin" "$cli_tools")"
+      packages_nix="$(format_nix_list "packages" "$packages")"
+      linux_packages_nix="$(format_nix_list "linux-packages" "$linux_packages")"
+      darwin_packages_nix="$(format_nix_list "darwin-packages" "$darwin_packages")"
+      casks_nix="$(format_nix_list "casks" "$casks")"
 
       darwin_system="${if isDarwin then system else userConfig.hosts.darwin.system}"
       nixos_system="${if isLinux then system else userConfig.hosts.nixos.system}"
 
       cat > user.nix <<EOF
-      # Central configuration for your user, hosts, tools, and optional features.
+      # Central configuration for your user, hosts, tools, packages, and optional features.
       # Edit this file directly, run \`nix run .#apply\`, or ask your coding agent to configure it.
       {
         username = "$username";
@@ -424,10 +431,13 @@ let
         tools = {
           shell = "$shell_choice";
           multiplexer = "$multiplexer";
-          editors = $editors_nix;
-          agents = $agents_nix;
-          terminals = $terminals_nix;
-          cli = $cli_nix;
+        };
+
+        packages = {
+          common = $packages_nix;
+          linux = $linux_packages_nix;
+          darwin = $darwin_packages_nix;
+          casks = $casks_nix;
         };
 
         features = {
@@ -601,29 +611,29 @@ let
           --desktop "niri" \
           --shell "fish" \
           --multiplexer "zellij" \
-          --editors "vim,neovim,emacs" \
-          --agents "claude-code,codex,antigravity" \
-          --terminals "ghostty" \
-          --cli "lazygit,zoxide" >/dev/null
+          --packages "vim,neovim,emacs,claude-code,codex,antigravity,ghostty,lazygit,zoxide,python3Packages.pip" \
+          --casks "raycast" >/dev/null
 
         actual_user="$(nix --extra-experimental-features 'nix-command flakes' eval --raw --file user.nix username)"
         actual_desktop="$(nix --extra-experimental-features 'nix-command flakes' eval --raw --file user.nix features.desktop)"
         actual_shell="$(nix --extra-experimental-features 'nix-command flakes' eval --raw --file user.nix tools.shell)"
         actual_mux="$(nix --extra-experimental-features 'nix-command flakes' eval --raw --file user.nix tools.multiplexer)"
-        actual_agents="$(nix --extra-experimental-features 'nix-command flakes' eval --json --file user.nix tools.agents)"
+        actual_packages="$(nix --extra-experimental-features 'nix-command flakes' eval --json --file user.nix packages.common)"
+        actual_casks="$(nix --extra-experimental-features 'nix-command flakes' eval --json --file user.nix packages.casks)"
 
         [ "$actual_user" = "alice" ] || fail "expected username=alice, got $actual_user"
         [ "$actual_desktop" = "niri" ] || fail "expected desktop=niri, got $actual_desktop"
         [ "$actual_shell" = "fish" ] || fail "expected shell=fish, got $actual_shell"
         [ "$actual_mux" = "zellij" ] || fail "expected multiplexer=zellij, got $actual_mux"
-        [ "$actual_agents" = '["claude-code","codex","antigravity"]' ] || fail "unexpected agents: $actual_agents"
+        [ "$actual_packages" = '["vim","neovim","emacs","claude-code","codex","antigravity","ghostty","lazygit","zoxide","python3Packages.pip"]' ] || fail "unexpected packages: $actual_packages"
+        [ "$actual_casks" = '["raycast"]' ] || fail "unexpected casks: $actual_casks"
 
         if nix --extra-experimental-features 'nix-command flakes' run .#apply -- --yes --desktop "bogus-wm" >/dev/null 2>&1; then
           fail "apply accepted invalid --desktop value"
         fi
 
-        if nix --extra-experimental-features 'nix-command flakes' run .#apply -- --yes --agents "not-an-agent" >/dev/null 2>&1; then
-          fail "apply accepted invalid --agents value"
+        if nix --extra-experimental-features 'nix-command flakes' run .#apply -- --yes --packages "not a package!" >/dev/null 2>&1; then
+          fail "apply accepted invalid --packages value"
         fi
 
         if nix --extra-experimental-features 'nix-command flakes' run .#apply -- --yes --shell "csh" >/dev/null 2>&1; then

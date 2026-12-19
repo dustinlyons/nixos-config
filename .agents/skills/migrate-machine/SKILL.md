@@ -25,11 +25,11 @@ Inspect the host **without modifying anything**:
 ## Step 2: Propose a Migration Plan
 
 Present a short, scannable summary to the user before editing files:
-- Proposed `user.nix` values (`username`, `fullName`, `email`, `hostname`, `desktop`, and `tools` selections: `shell`, `multiplexer`, `editors`, `agents`, `terminals`, `cli`).
+- Proposed `user.nix` values (`username`, `fullName`, `email`, `hostname`, `desktop`, `tools.shell`, `tools.multiplexer`, and the `packages` lists).
 - Which discovered tools belong in:
-  - `modules/shared/packages.nix` (cross-platform CLI tools available in `nixpkgs`)
-  - `modules/darwin/packages.nix` or `modules/nixos/packages.nix` (OS-specific `nixpkgs` packages)
-  - `modules/darwin/casks.nix` (macOS GUI apps via Homebrew Cask)
+  - `packages.common` in `user.nix` (cross-platform tools available in `nixpkgs`)
+  - `packages.darwin` or `packages.linux` in `user.nix` (OS-specific `nixpkgs` packages)
+  - `packages.casks` in `user.nix` (macOS GUI apps via Homebrew Cask)
   - `modules/shared/home-manager.nix` (aliases, env vars, git/zsh/tmux/vim settings)
 - Flag anything that will be managed by Home Manager (noting `backupFileExtension = "hm-bak"` preserves originals).
 - Ask the user to confirm or trim the list (avoid blindly dumping 200 transitive Homebrew dependencies).
@@ -37,11 +37,11 @@ Present a short, scannable summary to the user before editing files:
 ## Step 3: Apply Changes Cleanly
 
 1. Update `user.nix` (either edit directly or run `nix run .#apply -- --yes ...`).
-2. Add verified `nixpkgs` attribute names to `modules/shared/packages.nix` (or OS-specific `packages.nix`). Verify uncertain package names first with:
+2. Add verified `nixpkgs` attribute names to the `packages` lists in `user.nix`. Verify uncertain package names first with:
    ```bash
    nix search nixpkgs <name>
    ```
-3. Add confirmed macOS GUI casks to `modules/darwin/casks.nix`.
+3. Add confirmed macOS GUI casks to `packages.casks` in `user.nix`.
 4. Port custom shell aliases/exports cleanly into `modules/shared/home-manager.nix`.
 5. Stage any new files (`git add`).
 

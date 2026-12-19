@@ -1,10 +1,12 @@
 {
+  pkgs,
   lib,
   userConfig,
   ...
 }:
 
 let
+  resolved = import ../../lib/packages.nix { inherit pkgs lib userConfig; };
   overlaysPath = ../../overlays;
   overlayEntries = builtins.readDir overlaysPath;
   autoOverlays = lib.pipe overlayEntries [
@@ -28,41 +30,6 @@ let
     "zellij"
     "none"
   ];
-  validEditors = [
-    "vim"
-    "neovim"
-    "emacs"
-    "helix"
-    "vscode"
-    "zed"
-    "cursor"
-    "antigravity-ide"
-  ];
-  validAgents = [
-    "claude-code"
-    "codex"
-    "antigravity"
-    "opencode"
-    "aider"
-  ];
-  validTerminals = [
-    "ghostty"
-    "alacritty"
-    "kitty"
-    "wezterm"
-  ];
-  validCli = [
-    "lazygit"
-    "jujutsu"
-    "zoxide"
-    "atuin"
-  ];
-
-  invalidIn = valid: chosen: builtins.filter (x: !(builtins.elem x valid)) chosen;
-  badEditors = invalidIn validEditors userConfig.tools.editors;
-  badAgents = invalidIn validAgents userConfig.tools.agents;
-  badTerminals = invalidIn validTerminals userConfig.tools.terminals;
-  badCli = invalidIn validCli userConfig.tools.cli;
 in
 {
   assertions = [
@@ -75,22 +42,14 @@ in
       message = "Invalid tools.multiplexer '${userConfig.tools.multiplexer}' in user.nix. Expected one of: ${lib.concatStringsSep ", " validMultiplexers}.";
     }
     {
-      assertion = badEditors == [ ];
-      message = "Invalid tools.editors entry in user.nix: ${lib.concatStringsSep ", " badEditors}. Expected subset of: ${lib.concatStringsSep ", " validEditors}.";
-    }
-    {
-      assertion = badAgents == [ ];
-      message = "Invalid tools.agents entry in user.nix: ${lib.concatStringsSep ", " badAgents}. Expected subset of: ${lib.concatStringsSep ", " validAgents}.";
-    }
-    {
-      assertion = badTerminals == [ ];
-      message = "Invalid tools.terminals entry in user.nix: ${lib.concatStringsSep ", " badTerminals}. Expected subset of: ${lib.concatStringsSep ", " validTerminals}.";
-    }
-    {
-      assertion = badCli == [ ];
-      message = "Invalid tools.cli entry in user.nix: ${lib.concatStringsSep ", " badCli}. Expected subset of: ${lib.concatStringsSep ", " validCli}.";
+      assertion = resolved.unknown == [ ];
+      message = "Unknown package name(s) in user.nix packages: ${lib.concatStringsSep ", " resolved.unknown}. Use a nixpkgs attribute name (search with `nix search nixpkgs <term>`).";
     }
   ];
+
+  warnings = lib.optional (resolved.legacy != [ ]) ''
+    user.nix sets tools.editors/agents/terminals/cli, which is deprecated. Move these names into packages.common: ${lib.concatStringsSep ", " resolved.legacy}.
+  '';
 
   nixpkgs = {
     config = {

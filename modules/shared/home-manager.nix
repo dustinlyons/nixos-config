@@ -7,19 +7,18 @@
 
 let
   inherit (userConfig) tools;
-  hasEditor = name: builtins.elem name tools.editors;
-  hasCli = name: builtins.elem name tools.cli;
+  inherit (import ../../lib/packages.nix { inherit pkgs lib userConfig; }) has;
 
   useZsh = tools.shell == "zsh";
   useFish = tools.shell == "fish";
   useNushell = tools.shell == "nushell";
 
   defaultEditorCmd =
-    if hasEditor "neovim" then
+    if has "neovim" then
       "nvim"
-    else if hasEditor "helix" then
+    else if has "helix" then
       "hx"
-    else if hasEditor "emacs" then
+    else if has "emacs" then
       "emacsclient -t -a ''"
     else
       "vim";
@@ -95,18 +94,18 @@ in
     enableZshIntegration = useZsh;
     enableFishIntegration = useFish;
     # Let atuin own Ctrl-R cleanly when both fzf and atuin are enabled.
-    historyWidget.command = lib.mkIf (hasCli "atuin") "";
+    historyWidget.command = lib.mkIf (has "atuin") "";
   };
 
   zoxide = {
-    enable = hasCli "zoxide";
+    enable = has "zoxide";
     enableZshIntegration = useZsh;
     enableFishIntegration = useFish;
     enableNushellIntegration = useNushell;
   };
 
   atuin = {
-    enable = hasCli "atuin";
+    enable = has "atuin";
     enableZshIntegration = useZsh;
     enableFishIntegration = useFish;
     enableNushellIntegration = useNushell;
@@ -136,7 +135,7 @@ in
   };
 
   vim = {
-    enable = hasEditor "vim";
+    enable = has "vim";
     defaultEditor = defaultEditorCmd == "vim";
     settings = {
       number = true;
@@ -149,18 +148,18 @@ in
   };
 
   neovim = {
-    enable = hasEditor "neovim";
+    enable = has "neovim";
     defaultEditor = defaultEditorCmd == "nvim";
-    viAlias = !(hasEditor "vim");
-    vimAlias = !(hasEditor "vim");
+    viAlias = !(has "vim");
+    vimAlias = !(has "vim");
   };
 
   emacs = {
-    enable = hasEditor "emacs";
+    enable = has "emacs";
   };
 
   helix = {
-    enable = hasEditor "helix";
+    enable = has "helix";
     defaultEditor = defaultEditorCmd == "hx";
   };
 

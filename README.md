@@ -25,7 +25,7 @@ Check out the quickstart below to get started with your coding agent or by hand!
 - [Quickstart: Migrate Your Mac or Linux Machine to Nix](#quickstart-migrate-your-mac-or-linux-machine-to-nix)
   - [Option 1: Set Up With an AI Coding Agent (Recommended, ~5 min)](#option-1-set-up-with-an-ai-coding-agent-recommended-5-min)
   - [Option 2: Manual Setup (4 Steps)](#option-2-manual-setup-4-steps)
-- [Selectable Tools (Editors, Coding Agents, Terminals, Shell & Multiplexer)](#selectable-tools-editors-coding-agents-terminals-shell--multiplexer)
+- [Choosing Software (`user.nix`)](#choosing-software-usernix)
 - [NixOS Desktop Environments (KDE Plasma 6, GNOME, Hyprland, Niri)](#nixos-desktop-environments-kde-plasma-6-gnome-hyprland-niri)
 - [Declarative macOS Setup (`nix-darwin`, Homebrew Casks & Dock)](#declarative-macos-setup-nix-darwin-homebrew-casks--dock)
 - [Encrypted Secrets (`agenix`) & Bare-Metal NixOS Install (`disko`)](#encrypted-secrets-agenix--bare-metal-nixos-install-disko)
@@ -97,7 +97,7 @@ Works with **Claude Code**, **OpenAI Codex**, **Cursor**, **Antigravity**, **Gem
 2. **Open your coding agent** in that directory and run:
    > *"Read `AGENTS.md` and run the `migrate-machine` skill to audit this machine and configure my personal Nix setup."*
 
-Your agent will perform a read-only audit of your current environment (Homebrew formulas/casks, shell rc, git identity, CLI tools), propose a clean migration plan, update `user.nix` and modules, run `nix run .#verify` and `nix run .#diff`, and wait for your approval before running `nix run .#build-switch`.
+Your agent will perform a read-only audit of your current environment (Homebrew formulas/casks, shell rc, git identity, CLI tools), propose a clean migration plan, update `user.nix`, run `nix run .#verify` and `nix run .#diff`, and wait for your approval before running `nix run .#build-switch`.
 
 ---
 
@@ -135,18 +135,23 @@ Prefer editing by hand? No AI tool is required.
 
 ---
 
-## Selectable Tools (Editors, Coding Agents, Terminals, Shell & Multiplexer)
+## Choosing Software (`user.nix`)
 
-Pick exactly the tools you use in [`user.nix`](user.nix) (or via `nix run .#apply` or your coding agent). Everything works cross-platform on both macOS and NixOS:
+[`user.nix`](user.nix) is the only file you edit to change what is installed (or run `nix run .#apply`, or ask your coding agent). Everything works on both macOS and NixOS:
 
-| Key in `user.nix` | Choices | Default |
+| Key in `user.nix` | What it holds | Default |
 |---|---|---|
 | `tools.shell` | `"zsh"`, `"fish"`, `"nushell"` | `"zsh"` |
 | `tools.multiplexer` | `"tmux"`, `"zellij"`, `"none"` | `"tmux"` |
-| `tools.editors` | `"vim"`, `"neovim"`, `"emacs"`, `"helix"`, `"vscode"`, `"zed"`, `"cursor"`, `"antigravity-ide"` | `[ "vim" ]` |
-| `tools.agents` | `"claude-code"`, `"codex"`, `"antigravity"`, `"opencode"`, `"aider"` | `[ ]` |
-| `tools.terminals` | `"ghostty"`, `"alacritty"`, `"kitty"`, `"wezterm"` | `[ ]` |
-| `tools.cli` | `"lazygit"`, `"jujutsu"`, `"zoxide"`, `"atuin"` | `[ ]` |
+| `packages.common` | nixpkgs names installed on macOS and NixOS | `[ "vim" ]` |
+| `packages.linux` | nixpkgs names installed on NixOS only | `[ "pciutils" "usbutils" ]` |
+| `packages.darwin` | nixpkgs names installed on macOS only | `[ "dockutil" ]` |
+| `packages.casks` | Homebrew casks for macOS GUI apps | `[ ]` |
+
+Package names are nixpkgs attributes (`nix search nixpkgs <term>`). Some names have built-in setup: `vim`, `neovim`, `emacs`, `helix`, `zoxide` and `atuin` also enable their Home Manager config, `ghostty` picks the right build per OS, and `zed`, `cursor`, `aider` and `antigravity` map to their differently named nixpkgs packages. Patches and overrides go in [`overlays/`](overlays/). The name-to-package logic lives in [`lib/packages.nix`](lib/packages.nix), and you should not need to edit it.
+
+> [!NOTE]
+> `tools.editors`, `tools.agents`, `tools.terminals` and `tools.cli` from earlier versions still work but print a deprecation warning. Move those names into `packages.common`.
 
 ---
 
@@ -166,8 +171,7 @@ By default, NixOS installs a clean, minimal CLI/server base (`features.desktop =
 
 ## Declarative macOS Setup (`nix-darwin`, Homebrew Casks & Dock)
 
-- **Packages:** Cross-platform CLI tools live in [`modules/shared/packages.nix`](modules/shared/packages.nix); macOS-only `nixpkgs` packages live in [`modules/darwin/packages.nix`](modules/darwin/packages.nix).
-- **GUI Applications:** Add Homebrew Casks in [`modules/darwin/casks.nix`](modules/darwin/casks.nix) and Mac App Store apps (`masApps`) in [`modules/darwin/default.nix`](modules/darwin/default.nix).
+- **Packages & GUI applications:** nixpkgs packages go in `packages.common` / `packages.darwin`, and Homebrew Casks go in `packages.casks`, all in [`user.nix`](user.nix). Mac App Store apps (`masApps`) live in [`modules/darwin/default.nix`](modules/darwin/default.nix).
 - **macOS Defaults & Dock:** Keyboard repeat, Finder, Trackpad, and Dock settings live in [`modules/darwin/default.nix`](modules/darwin/default.nix). Declarative Dock icon management is opt-in via `hosts.darwin.manageDock = true` in [`user.nix`](user.nix).
 - **Intel Macs (`x86_64-darwin`):** `nixpkgs` 26.11+ dropped `x86_64-darwin`. On Intel Macs, pin `inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";` in [`flake.nix`](flake.nix) and add `"x86_64-darwin"` to `darwinSystems`.
 
@@ -285,6 +289,7 @@ All commands are generated via `pkgs.writeShellApplication` in [`lib/mkApps.nix`
 ├── user.nix                         # Central user, host, and feature configuration
 ├── lib/
 │   ├── mkApps.nix                   # Cross-platform CLI harness (verify, diff, build-switch, ...)
+│   ├── packages.nix                 # Resolves `packages` names in user.nix to packages
 │   └── mkChecks.nix                 # Pure flake checks (statix, deadnix, nixfmt)
 ├── hosts/
 │   ├── darwin/default.nix           # macOS system configuration (Apple Silicon)
@@ -294,14 +299,12 @@ All commands are generated via `pkgs.writeShellApplication` in [`lib/mkApps.nix`
 ├── modules/
 │   ├── shared/
 │   │   ├── default.nix              # nixpkgs config + auto-loading overlays
-│   │   ├── packages.nix             # Cross-platform packages & selectable tools
 │   │   ├── home-manager.nix         # Shared shell, editor, multiplexer, git, direnv, ssh
 │   │   ├── files.nix                # Extra shared dotfiles
 │   │   └── secrets.nix              # Opt-in agenix secrets (features.secrets)
-│   ├── darwin/                      # macOS defaults, Homebrew casks, optional declarative Dock
+│   ├── darwin/                      # macOS defaults, Homebrew integration, optional declarative Dock
 │   └── nixos/
 │       ├── default.nix              # Linux services (OpenSSH, GnuPG, optional Docker)
-│       ├── packages.nix             # Linux-only packages
 │       ├── home-manager.nix         # Linux Home Manager entrypoint
 │       └── desktop/                 # Opt-in Wayland desktops: kde, gnome, hyprland, niri
 └── overlays/                        # Drop any *.nix file here to auto-apply an overlay
@@ -312,13 +315,13 @@ All commands are generated via `pkgs.writeShellApplication` in [`lib/mkApps.nix`
 ## Frequently Asked Questions (FAQ)
 
 ### Can I use this without an AI coding agent?
-Yes. Every file is plain, readable Nix with zero framework magic. Use `nix run .#apply`, edit [`user.nix`](user.nix) and [`modules/`](modules/) directly, and run `nix run .#verify` -> `nix run .#build-switch`.
+Yes. Every file is plain, readable Nix with zero framework magic. Use `nix run .#apply`, edit [`user.nix`](user.nix) directly (and [`modules/`](modules/) for system settings), and run `nix run .#verify` -> `nix run .#build-switch`.
 
 ### Which AI coding agents are supported?
 Any coding agent that can read files and run terminal commands, including **Claude Code** (`CLAUDE.md` -> `AGENTS.md`), **OpenAI Codex**, **Cursor**, **Antigravity**, **Gemini CLI**, **OpenCode**, and **Windsurf**. All instructions and skills use open, vendor-neutral `AGENTS.md` and `SKILL.md` conventions.
 
 ### How do I migrate my existing macOS Homebrew setup to Nix?
-Initialize the template, open your coding agent, and ask it to run the [`migrate-machine`](.agents/skills/migrate-machine/SKILL.md) skill. It reads `brew list --formula`, `brew list --cask`, and your existing shell/git settings, maps CLI tools to `nixpkgs` and GUI apps to `modules/darwin/casks.nix`, and runs `nix run .#verify` + `nix run .#diff` before touching your system.
+Initialize the template, open your coding agent, and ask it to run the [`migrate-machine`](.agents/skills/migrate-machine/SKILL.md) skill. It reads `brew list --formula`, `brew list --cask`, and your existing shell/git settings, maps CLI tools to `nixpkgs` and GUI apps to `packages.casks` in `user.nix`, and runs `nix run .#verify` + `nix run .#diff` before touching your system.
 
 ### Will this overwrite my `~/.zshrc` or wipe my macOS Dock?
 No. Home Manager automatically backs up conflicting dotfiles with a `.hm-bak` suffix, and declarative macOS Dock management is disabled by default (`hosts.darwin.manageDock = false` in [`user.nix`](user.nix)).

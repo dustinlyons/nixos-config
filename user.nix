@@ -29,29 +29,41 @@
     };
   };
 
-  # Pick the tools you want installed and configured (empty list [] = none).
+  # Choices that need one value (not a list).
   tools = {
     # Shell: "zsh" | "fish" | "nushell"
     shell = "zsh";
 
     # Terminal multiplexer: "tmux" | "zellij" | "none"
     multiplexer = "tmux";
+  };
 
-    # Editors & IDEs:
-    #   "vim" | "neovim" | "emacs" | "helix" | "vscode" | "zed" | "cursor" | "antigravity-ide"
-    editors = [ "vim" ];
+  # Everything you want installed lives here. Add a name to a list, then run `nix run .#verify`.
+  # Names are nixpkgs attributes (find them with `nix search nixpkgs <term>`).
+  # Names with built-in setup are configured for you; for example, "neovim", "zoxide" and
+  # "atuin" also enable their Home Manager config, and "ghostty" picks the right build per OS.
+  # For overrides and patches, drop an overlay into overlays/ instead.
+  #
+  # Names with built-in handling:
+  #   Editors:  vim neovim emacs helix vscode zed cursor antigravity-ide
+  #   Agents:   claude-code codex antigravity opencode aider
+  #   Terminals: ghostty alacritty kitty wezterm
+  #   CLI:      lazygit jujutsu zoxide atuin
+  packages = {
+    # Installed on both macOS and NixOS.
+    common = [ "vim" ];
 
-    # Coding agents:
-    #   "claude-code" | "codex" | "antigravity" | "opencode" | "aider"
-    agents = [ ];
+    # Installed on NixOS only.
+    linux = [
+      "pciutils"
+      "usbutils"
+    ];
 
-    # Terminals:
-    #   "ghostty" | "alacritty" | "kitty" | "wezterm"
-    terminals = [ ];
+    # Installed on macOS only (nixpkgs).
+    darwin = [ "dockutil" ];
 
-    # Extra CLI power tools:
-    #   "lazygit" | "jujutsu" | "zoxide" | "atuin"
-    cli = [ ];
+    # Homebrew casks for macOS GUI apps (find with `brew search --cask <name>`), e.g. "raycast", "slack".
+    casks = [ ];
   };
 
   features = {
