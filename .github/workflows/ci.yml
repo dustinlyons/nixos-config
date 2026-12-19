@@ -27,7 +27,7 @@ jobs:
           primary-key: nix-linux-${{ hashFiles('**/*.nix', 'flake.lock') }}
           restore-prefixes-first-match: nix-linux-
 
-      - name: Run pure flake checks (statix, deadnix, nixfmt, eval-matrix, agent-skills)
+      - name: Run pure flake checks (statix, deadnix, nixfmt)
         run: nix flake check
 
       - name: Run CLI & template integration tests

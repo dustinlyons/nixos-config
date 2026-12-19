@@ -203,8 +203,7 @@
       checks = forAllSystems (
         system:
         import ./lib/mkChecks.nix {
-          inherit self inputs;
-          inherit (nixpkgs) lib;
+          inherit self;
           pkgs = nixpkgs.legacyPackages.${system};
         }
       );

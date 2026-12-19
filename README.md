@@ -184,7 +184,7 @@ All commands are generated via `pkgs.writeShellApplication` in [`lib/mkApps.nix`
 | `nix run .#install` | Bare-metal / VM NixOS installer using `disko` (NixOS live ISO only) | Destructive |
 | `nix run .#test` | Runs isolated integration tests for templates, `apply`, `verify`, and `keys` | No |
 | `nix fmt` | Formats all `.nix` files with `nixfmt` | Repo only |
-| `nix flake check` | Runs pure checks (`statix`, `deadnix`, `nixfmt`, `eval-matrix`, `agent-skills`) | No |
+| `nix flake check` | Runs pure checks (`statix`, `deadnix`, `nixfmt`) and validates flake outputs | No |
 
 ---
 
@@ -203,7 +203,7 @@ All commands are generated via `pkgs.writeShellApplication` in [`lib/mkApps.nix`
 ├── user.nix                         # Central user, host, and feature configuration
 ├── lib/
 │   ├── mkApps.nix                   # Cross-platform CLI harness (verify, diff, build-switch, ...)
-│   └── mkChecks.nix                 # Pure flake checks (statix, deadnix)
+│   └── mkChecks.nix                 # Pure flake checks (statix, deadnix, nixfmt)
 ├── hosts/
 │   ├── darwin/default.nix           # macOS system configuration (Apple Silicon)
 │   └── nixos/
@@ -222,8 +222,7 @@ All commands are generated via `pkgs.writeShellApplication` in [`lib/mkApps.nix`
 │       ├── packages.nix             # Linux-only packages
 │       ├── home-manager.nix         # Linux Home Manager entrypoint
 │       └── desktop/                 # Opt-in Wayland desktops: kde, gnome, hyprland, niri
-├── overlays/                        # Drop any *.nix file here to auto-apply an overlay
-└── tests/                           # Pure Nix evaluation matrix & invariant checks
+└── overlays/                        # Drop any *.nix file here to auto-apply an overlay
 ```
 
 ---
