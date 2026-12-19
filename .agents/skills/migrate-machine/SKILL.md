@@ -15,7 +15,7 @@ Inspect the host **without modifying anything**:
    - OS and architecture (`uname -s`, `uname -m`)
    - Username (`whoami`), hostname (`scutil --get LocalHostName` on macOS or `hostname` on Linux)
    - Existing git identity (`git config --get user.name`, `git config --get user.email`)
-   - Public SSH keys (`ls ~/.ssh/*.pub` — **never read private key contents**)
+   - Public SSH keys (`ls ~/.ssh/*.pub`, **never read private key contents**)
 2. **Installed software:**
    - **macOS:** `brew list --formula` and `brew list --cask` (if Homebrew is installed), plus `/Applications` listing.
    - **Linux:** check existing desktop environment (`$XDG_CURRENT_DESKTOP`), package manager history if helpful, and common user tools in `$PATH`.
