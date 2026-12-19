@@ -7,6 +7,11 @@
 
 let
   user = userConfig.username;
+  shellPkg =
+    {
+      inherit (pkgs) zsh fish nushell;
+    }
+    .${userConfig.tools.shell};
 in
 {
   imports = [
@@ -17,7 +22,7 @@ in
     name = user;
     home = "/Users/${user}";
     isHidden = false;
-    shell = pkgs.zsh;
+    shell = shellPkg;
   };
 
   homebrew = {

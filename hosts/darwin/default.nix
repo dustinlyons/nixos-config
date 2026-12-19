@@ -42,6 +42,7 @@ in
   };
 
   programs.zsh.enable = true;
+  programs.fish.enable = userConfig.tools.shell == "fish";
 
   environment.systemPackages = with pkgs; [
     git

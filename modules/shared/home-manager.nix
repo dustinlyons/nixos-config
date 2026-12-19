@@ -5,9 +5,28 @@
   ...
 }:
 
+let
+  inherit (userConfig) tools;
+  hasEditor = name: builtins.elem name tools.editors;
+  hasCli = name: builtins.elem name tools.cli;
+
+  useZsh = tools.shell == "zsh";
+  useFish = tools.shell == "fish";
+  useNushell = tools.shell == "nushell";
+
+  defaultEditorCmd =
+    if hasEditor "neovim" then
+      "nvim"
+    else if hasEditor "helix" then
+      "hx"
+    else if hasEditor "emacs" then
+      "emacsclient -t -a ''"
+    else
+      "vim";
+in
 {
   zsh = {
-    enable = true;
+    enable = useZsh;
     enableCompletion = true;
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
@@ -24,26 +43,73 @@
         . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
       fi
 
-      export EDITOR="vim"
-      export VISUAL="vim"
+      export EDITOR="${defaultEditorCmd}"
+      export VISUAL="${defaultEditorCmd}"
       export HISTIGNORE="pwd:ls:cd"
     '';
   };
 
+  fish = {
+    enable = useFish;
+    shellAliases = {
+      ll = "eza -la --git";
+      ls = "eza";
+      cat = "bat";
+      diff = "difft";
+    };
+    interactiveShellInit = ''
+      set -gx EDITOR "${defaultEditorCmd}"
+      set -gx VISUAL "${defaultEditorCmd}"
+    '';
+  };
+
+  nushell = {
+    enable = useNushell;
+    shellAliases = {
+      ll = "eza -la --git";
+      cat = "bat";
+      diff = "difft";
+    };
+    environmentVariables = {
+      EDITOR = defaultEditorCmd;
+      VISUAL = defaultEditorCmd;
+    };
+  };
+
   starship = {
     enable = true;
-    enableZshIntegration = true;
+    enableZshIntegration = useZsh;
+    enableFishIntegration = useFish;
+    enableNushellIntegration = useNushell;
   };
 
   direnv = {
     enable = true;
-    enableZshIntegration = true;
+    enableZshIntegration = useZsh;
+    enableNushellIntegration = useNushell;
     nix-direnv.enable = true;
   };
 
   fzf = {
     enable = true;
-    enableZshIntegration = true;
+    enableZshIntegration = useZsh;
+    enableFishIntegration = useFish;
+    # Let atuin own Ctrl-R cleanly when both fzf and atuin are enabled.
+    historyWidget.command = lib.mkIf (hasCli "atuin") "";
+  };
+
+  zoxide = {
+    enable = hasCli "zoxide";
+    enableZshIntegration = useZsh;
+    enableFishIntegration = useFish;
+    enableNushellIntegration = useNushell;
+  };
+
+  atuin = {
+    enable = hasCli "atuin";
+    enableZshIntegration = useZsh;
+    enableFishIntegration = useFish;
+    enableNushellIntegration = useNushell;
   };
 
   git = {
@@ -61,7 +127,7 @@
       };
       init.defaultBranch = "main";
       core = {
-        editor = "vim";
+        editor = defaultEditorCmd;
         autocrlf = "input";
       };
       pull.rebase = true;
@@ -70,8 +136,8 @@
   };
 
   vim = {
-    enable = true;
-    defaultEditor = true;
+    enable = hasEditor "vim";
+    defaultEditor = defaultEditorCmd == "vim";
     settings = {
       number = true;
       relativenumber = true;
@@ -82,8 +148,24 @@
     };
   };
 
+  neovim = {
+    enable = hasEditor "neovim";
+    defaultEditor = defaultEditorCmd == "nvim";
+    viAlias = !(hasEditor "vim");
+    vimAlias = !(hasEditor "vim");
+  };
+
+  emacs = {
+    enable = hasEditor "emacs";
+  };
+
+  helix = {
+    enable = hasEditor "helix";
+    defaultEditor = defaultEditorCmd == "hx";
+  };
+
   tmux = {
-    enable = true;
+    enable = tools.multiplexer == "tmux";
     mouse = true;
     escapeTime = 10;
     historyLimit = 50000;
@@ -92,6 +174,10 @@
       sensible
       yank
     ];
+  };
+
+  zellij = {
+    enable = tools.multiplexer == "zellij";
   };
 
   ssh = {

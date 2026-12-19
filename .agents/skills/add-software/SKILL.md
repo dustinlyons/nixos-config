@@ -12,7 +12,7 @@ Use this skill whenever the user asks to install a tool, app, service, or deskto
 | What the user wants | Where it belongs |
 |---|---|
 | Cross-platform CLI/dev tool (e.g. `ripgrep`, `neovim`, `nodejs`, `python3`) | `modules/shared/packages.nix` |
-| AI coding agents (`claude-code`, `codex`, `opencode`) | Flip `features.aiTools = true` in `user.nix` (or edit `aiPackages` in `modules/shared/packages.nix`) |
+| Built-in selectable tools (editors: `vim`/`neovim`/`emacs`/`helix`/`vscode`/`zed`/`cursor`/`antigravity-ide`; coding agents: `claude-code`/`codex`/`antigravity`/`opencode`/`aider`; terminals: `ghostty`/`alacritty`/`kitty`/`wezterm`; shell: `zsh`/`fish`/`nushell`; multiplexer: `tmux`/`zellij`; CLI: `lazygit`/`jujutsu`/`zoxide`/`atuin`) | Select them under `tools` in `user.nix` |
 | Tool with rich dotfiles/shell integration (e.g. `neovim`, `kitty`, `ghostty`, `zoxide`, `atuin`) | `modules/shared/home-manager.nix` (`programs.<name>.enable = true`) |
 | macOS GUI app (e.g. `raycast`, `1password`, `arc`, `slack`, `ghostty`) | `modules/darwin/casks.nix` (Homebrew Cask) |
 | macOS-only `nixpkgs` CLI tool | `modules/darwin/packages.nix` |

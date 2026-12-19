@@ -1,4 +1,4 @@
-# Central configuration for your user, hosts, and optional features.
+# Central configuration for your user, hosts, tools, and optional features.
 # Edit this file directly, run `nix run .#apply`, or ask your coding agent to configure it.
 {
   username = "user";
@@ -29,6 +29,31 @@
     };
   };
 
+  # Pick the tools you want installed and configured (empty list [] = none).
+  tools = {
+    # Shell: "zsh" | "fish" | "nushell"
+    shell = "zsh";
+
+    # Terminal multiplexer: "tmux" | "zellij" | "none"
+    multiplexer = "tmux";
+
+    # Editors & IDEs:
+    #   "vim" | "neovim" | "emacs" | "helix" | "vscode" | "zed" | "cursor" | "antigravity-ide"
+    editors = [ "vim" ];
+
+    # Coding agents:
+    #   "claude-code" | "codex" | "antigravity" | "opencode" | "aider"
+    agents = [ ];
+
+    # Terminals:
+    #   "ghostty" | "alacritty" | "kitty" | "wezterm"
+    terminals = [ ];
+
+    # Extra CLI power tools:
+    #   "lazygit" | "jujutsu" | "zoxide" | "atuin"
+    cli = [ ];
+  };
+
   features = {
     # NixOS desktop environment profile:
     #   "none"     - Minimal CLI / server-friendly base (default)
@@ -37,9 +62,6 @@
     #   "hyprland" - Hyprland dynamic tiling compositor (Wayland)
     #   "niri"     - Niri scrollable-tiling compositor (Wayland)
     desktop = "none";
-
-    # Include AI coding agents and agent-friendly CLI tooling in modules/shared/packages.nix.
-    aiTools = false;
 
     # Enable declarative secrets management with agenix (requires uncommenting the `secrets` input in flake.nix).
     secrets = false;

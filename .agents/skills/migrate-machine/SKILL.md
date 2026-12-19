@@ -25,7 +25,7 @@ Inspect the host **without modifying anything**:
 ## Step 2: Propose a Migration Plan
 
 Present a short, scannable summary to the user before editing files:
-- Proposed `user.nix` values (`username`, `fullName`, `email`, `hostname`, `desktop`, `aiTools`).
+- Proposed `user.nix` values (`username`, `fullName`, `email`, `hostname`, `desktop`, and `tools` selections: `shell`, `multiplexer`, `editors`, `agents`, `terminals`, `cli`).
 - Which discovered tools belong in:
   - `modules/shared/packages.nix` (cross-platform CLI tools available in `nixpkgs`)
   - `modules/darwin/packages.nix` or `modules/nixos/packages.nix` (OS-specific `nixpkgs` packages)

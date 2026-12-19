@@ -5,9 +5,13 @@
 }:
 
 let
+  inherit (userConfig) tools;
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+
   # Core cross-platform CLI & developer tools installed on both macOS and NixOS.
-  # Note: Tools configured by Home Manager (`git`, `vim`, `tmux`, `fzf`, `starship`, `direnv`)
-  # are installed via `modules/shared/home-manager.nix` so their wrapped versions do not collide.
+  # Note: Tools configured by Home Manager (`git`, `vim`, `neovim`, `emacs`, `helix`,
+  # `tmux`, `zellij`, `fzf`, `starship`, `direnv`, `zoxide`, `atuin`) are managed in
+  # `modules/shared/home-manager.nix` so wrapped binaries do not collide.
   basePackages = with pkgs; [
     # Core CLI utilities
     bat
@@ -34,13 +38,35 @@ let
     statix
   ];
 
-  # Opt-in AI coding agents & agent-friendly dev tools (enabled via `features.aiTools = true` in user.nix).
-  # For bleeding-edge releases ahead of nixpkgs, you can also add upstream flakes in flake.nix
-  # (e.g. github:sadjow/claude-code-nix or github:jacopone/antigravity-nix).
-  aiPackages = with pkgs; [
-    claude-code
-    codex
-    opencode
-  ];
+  # GUI editors / IDEs (CLI editors like vim, neovim, emacs, helix live in home-manager.nix)
+  editorPackages = {
+    inherit (pkgs) vscode antigravity-ide;
+    zed = pkgs.zed-editor;
+    cursor = pkgs.code-cursor;
+  };
+
+  # Coding agents selected via `tools.agents` in user.nix
+  agentPackages = {
+    inherit (pkgs) claude-code codex opencode;
+    antigravity = pkgs.antigravity-cli;
+    aider = pkgs.aider-chat;
+  };
+
+  # Terminals selected via `tools.terminals` in user.nix
+  terminalPackages = {
+    inherit (pkgs) alacritty kitty wezterm;
+    ghostty = if isDarwin then pkgs.ghostty-bin else pkgs.ghostty;
+  };
+
+  # Extra CLI tools without a required Home Manager shell hook (`zoxide` & `atuin` live in home-manager.nix)
+  cliPackages = {
+    inherit (pkgs) lazygit jujutsu;
+  };
+
+  pick = mapping: names: lib.concatMap (n: lib.optional (mapping ? ${n}) mapping.${n}) names;
 in
-basePackages ++ lib.optionals userConfig.features.aiTools aiPackages
+basePackages
+++ (pick editorPackages tools.editors)
+++ (pick agentPackages tools.agents)
+++ (pick terminalPackages tools.terminals)
+++ (pick cliPackages tools.cli)

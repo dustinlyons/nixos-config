@@ -7,6 +7,11 @@
 
 let
   user = userConfig.username;
+  shellPkg =
+    {
+      inherit (pkgs) zsh fish nushell;
+    }
+    .${userConfig.tools.shell};
 in
 {
   imports = [
@@ -73,12 +78,13 @@ in
     };
   };
 
-  programs.zsh.enable = true;
+  programs.zsh.enable = userConfig.tools.shell == "zsh";
+  programs.fish.enable = userConfig.tools.shell == "fish";
 
   users.users.${user} = {
     isNormalUser = true;
     description = userConfig.fullName;
-    shell = pkgs.zsh;
+    shell = shellPkg;
     extraGroups = [
       "wheel"
       "networkmanager"
@@ -92,5 +98,5 @@ in
     vim
   ];
 
-  system.stateVersion = "25.05";
+  system.stateVersion = "26.11";
 }

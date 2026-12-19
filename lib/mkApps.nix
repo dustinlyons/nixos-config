@@ -218,7 +218,12 @@ let
       disk="${userConfig.hosts.nixos.disk}"
       timezone="${userConfig.hosts.nixos.timeZone}"
       desktop="${userConfig.features.desktop}"
-      ai_tools="${lib.boolToString userConfig.features.aiTools}"
+      shell_choice="${userConfig.tools.shell}"
+      multiplexer="${userConfig.tools.multiplexer}"
+      editors="${lib.concatStringsSep "," userConfig.tools.editors}"
+      agents="${lib.concatStringsSep "," userConfig.tools.agents}"
+      terminals="${lib.concatStringsSep "," userConfig.tools.terminals}"
+      cli_tools="${lib.concatStringsSep "," userConfig.tools.cli}"
       secrets="${lib.boolToString userConfig.features.secrets}"
       docker="${lib.boolToString userConfig.features.docker}"
       manage_dock="${lib.boolToString userConfig.hosts.darwin.manageDock}"
@@ -250,27 +255,37 @@ let
           --disk) disk="$2"; shift 2 ;;
           --timezone) timezone="$2"; shift 2 ;;
           --desktop) desktop="$2"; shift 2 ;;
-          --ai-tools) ai_tools="$2"; shift 2 ;;
+          --shell) shell_choice="$2"; shift 2 ;;
+          --multiplexer) multiplexer="$2"; shift 2 ;;
+          --editors) editors="$2"; shift 2 ;;
+          --agents) agents="$2"; shift 2 ;;
+          --terminals) terminals="$2"; shift 2 ;;
+          --cli) cli_tools="$2"; shift 2 ;;
           --secrets) secrets="$2"; shift 2 ;;
           --yes|-y) non_interactive=1; shift ;;
           --help|-h)
             cat <<'EOF'
       Usage: nix run .#apply [options]
 
-      Updates user.nix with your personal & host settings.
+      Updates user.nix with your personal, host, and tool selections.
 
       Options:
-        --username <user>      System username
-        --name <full name>     Git user.name
-        --email <email>        Git user.email
-        --hostname <host>      Hostname for current OS
-        --interface <iface>    NixOS primary network interface
-        --disk <disk>          NixOS boot disk (e.g. nvme0n1, sda)
-        --timezone <tz>        NixOS timezone (e.g. America/New_York)
-        --desktop <profile>    none | kde | gnome | hyprland | niri
-        --ai-tools <bool>      true | false
-        --secrets <bool>       true | false
-        -y, --yes              Non-interactive mode (accept defaults/flags)
+        --username <user>        System username
+        --name <full name>       Git user.name
+        --email <email>          Git user.email
+        --hostname <host>        Hostname for current OS
+        --interface <iface>      NixOS primary network interface
+        --disk <disk>            NixOS boot disk (e.g. nvme0n1, sda)
+        --timezone <tz>          NixOS timezone (e.g. America/New_York)
+        --desktop <profile>      none | kde | gnome | hyprland | niri
+        --shell <shell>          zsh | fish | nushell
+        --multiplexer <mux>      tmux | zellij | none
+        --editors <list|none>    Comma-separated: vim,neovim,emacs,helix,vscode,zed,cursor,antigravity-ide
+        --agents <list|none>     Comma-separated: claude-code,codex,antigravity,opencode,aider
+        --terminals <list|none>  Comma-separated: ghostty,alacritty,kitty,wezterm
+        --cli <list|none>        Comma-separated: lazygit,jujutsu,zoxide,atuin
+        --secrets <bool>         true | false
+        -y, --yes                Non-interactive mode (accept defaults/flags)
       EOF
             exit 0
             ;;
@@ -308,7 +323,12 @@ let
               desktop="$(prompt_val "NixOS desktop (none|kde|gnome|hyprland|niri)" "$desktop")"
             ''
         }
-        ai_tools="$(prompt_val "Enable AI dev tools in packages.nix (true|false)" "$ai_tools")"
+        shell_choice="$(prompt_val "Shell (zsh|fish|nushell)" "$shell_choice")"
+        multiplexer="$(prompt_val "Multiplexer (tmux|zellij|none)" "$multiplexer")"
+        editors="$(prompt_val "Editors (comma-separated or 'none')" "''${editors:-none}")"
+        agents="$(prompt_val "Coding agents (claude-code,codex,antigravity,opencode,aider or 'none')" "''${agents:-none}")"
+        terminals="$(prompt_val "Terminals (ghostty,alacritty,kitty,wezterm or 'none')" "''${terminals:-none}")"
+        cli_tools="$(prompt_val "Extra CLI tools (lazygit,jujutsu,zoxide,atuin or 'none')" "''${cli_tools:-none}")"
       fi
 
       case "$desktop" in
@@ -319,18 +339,63 @@ let
           ;;
       esac
 
-      for b in "$ai_tools" "$secrets" "$docker" "$manage_dock"; do
+      case "$shell_choice" in
+        zsh|fish|nushell) ;;
+        *)
+          echo "ERROR: Invalid shell '$shell_choice'. Expected: zsh, fish, or nushell." >&2
+          exit 1
+          ;;
+      esac
+
+      case "$multiplexer" in
+        tmux|zellij|none) ;;
+        *)
+          echo "ERROR: Invalid multiplexer '$multiplexer'. Expected: tmux, zellij, or none." >&2
+          exit 1
+          ;;
+      esac
+
+      for b in "$secrets" "$docker" "$manage_dock"; do
         if [ "$b" != "true" ] && [ "$b" != "false" ]; then
           echo "ERROR: Boolean flags must be 'true' or 'false' (got '$b')." >&2
           exit 1
         fi
       done
 
+      format_nix_list() {
+        local category="$1"
+        local allowed="$2"
+        local raw="$3"
+        if [ -z "$raw" ] || [ "$raw" = "none" ]; then
+          echo "[ ]"
+          return 0
+        fi
+        local out="["
+        local IFS=","
+        for item in $raw; do
+          item="$(echo "$item" | tr -d '[:space:]')"
+          [ -z "$item" ] && continue
+          case " $allowed " in
+            *" $item "*) out="$out \"$item\"" ;;
+            *)
+              echo "ERROR: Invalid $category entry '$item'. Allowed: $allowed" >&2
+              exit 1
+              ;;
+          esac
+        done
+        echo "$out ]"
+      }
+
+      editors_nix="$(format_nix_list "editors" "vim neovim emacs helix vscode zed cursor antigravity-ide" "$editors")"
+      agents_nix="$(format_nix_list "agents" "claude-code codex antigravity opencode aider" "$agents")"
+      terminals_nix="$(format_nix_list "terminals" "ghostty alacritty kitty wezterm" "$terminals")"
+      cli_nix="$(format_nix_list "cli" "lazygit jujutsu zoxide atuin" "$cli_tools")"
+
       darwin_system="${if isDarwin then system else userConfig.hosts.darwin.system}"
       nixos_system="${if isLinux then system else userConfig.hosts.nixos.system}"
 
       cat > user.nix <<EOF
-      # Central configuration for your user, hosts, and optional features.
+      # Central configuration for your user, hosts, tools, and optional features.
       # Edit this file directly, run \`nix run .#apply\`, or ask your coding agent to configure it.
       {
         username = "$username";
@@ -356,9 +421,17 @@ let
           };
         };
 
+        tools = {
+          shell = "$shell_choice";
+          multiplexer = "$multiplexer";
+          editors = $editors_nix;
+          agents = $agents_nix;
+          terminals = $terminals_nix;
+          cli = $cli_nix;
+        };
+
         features = {
           desktop = "$desktop";
-          aiTools = $ai_tools;
           secrets = $secrets;
           docker = $docker;
         };
@@ -512,22 +585,35 @@ let
           --email "alice@example.com" \
           --hostname "testbox" \
           --desktop "niri" \
-          --ai-tools "true" >/dev/null
+          --shell "fish" \
+          --multiplexer "zellij" \
+          --editors "vim,neovim,emacs" \
+          --agents "claude-code,codex,antigravity" \
+          --terminals "ghostty" \
+          --cli "lazygit,zoxide" >/dev/null
 
         actual_user="$(nix --extra-experimental-features 'nix-command flakes' eval --raw --file user.nix username)"
         actual_desktop="$(nix --extra-experimental-features 'nix-command flakes' eval --raw --file user.nix features.desktop)"
-        actual_ai="$(nix --extra-experimental-features 'nix-command flakes' eval --file user.nix features.aiTools)"
+        actual_shell="$(nix --extra-experimental-features 'nix-command flakes' eval --raw --file user.nix tools.shell)"
+        actual_mux="$(nix --extra-experimental-features 'nix-command flakes' eval --raw --file user.nix tools.multiplexer)"
+        actual_agents="$(nix --extra-experimental-features 'nix-command flakes' eval --json --file user.nix tools.agents)"
 
         [ "$actual_user" = "alice" ] || fail "expected username=alice, got $actual_user"
         [ "$actual_desktop" = "niri" ] || fail "expected desktop=niri, got $actual_desktop"
-        [ "$actual_ai" = "true" ] || fail "expected aiTools=true, got $actual_ai"
+        [ "$actual_shell" = "fish" ] || fail "expected shell=fish, got $actual_shell"
+        [ "$actual_mux" = "zellij" ] || fail "expected multiplexer=zellij, got $actual_mux"
+        [ "$actual_agents" = '["claude-code","codex","antigravity"]' ] || fail "unexpected agents: $actual_agents"
 
         if nix --extra-experimental-features 'nix-command flakes' run .#apply -- --yes --desktop "bogus-wm" >/dev/null 2>&1; then
           fail "apply accepted invalid --desktop value"
         fi
 
-        if nix --extra-experimental-features 'nix-command flakes' run .#apply -- --yes --ai-tools "maybe" >/dev/null 2>&1; then
-          fail "apply accepted invalid --ai-tools value"
+        if nix --extra-experimental-features 'nix-command flakes' run .#apply -- --yes --agents "not-an-agent" >/dev/null 2>&1; then
+          fail "apply accepted invalid --agents value"
+        fi
+
+        if nix --extra-experimental-features 'nix-command flakes' run .#apply -- --yes --shell "csh" >/dev/null 2>&1; then
+          fail "apply accepted invalid --shell value"
         fi
       )
       pass "apply updates user.nix cleanly and rejects invalid inputs"

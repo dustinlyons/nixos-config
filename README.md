@@ -14,9 +14,10 @@
 - [Quickstart: Migrate Your Mac or Linux Machine to Nix](#quickstart-migrate-your-mac-or-linux-machine-to-nix)
   - [Option 1: Set Up With an AI Coding Agent (Recommended, ~5 min)](#option-1-set-up-with-an-ai-coding-agent-recommended-5-min)
   - [Option 2: Manual Setup (4 Steps)](#option-2-manual-setup-4-steps)
+- [Selectable Tools (Editors, Coding Agents, Terminals, Shell & Multiplexer)](#selectable-tools-editors-coding-agents-terminals-shell--multiplexer)
 - [NixOS Desktop Environments (KDE Plasma 6, GNOME, Hyprland, Niri)](#nixos-desktop-environments-kde-plasma-6-gnome-hyprland-niri)
 - [Declarative macOS Setup (`nix-darwin`, Homebrew Casks & Dock)](#declarative-macos-setup-nix-darwin-homebrew-casks--dock)
-- [AI Coding Toolchain, Secrets (`agenix`) & Bare-Metal NixOS Install (`disko`)](#ai-coding-toolchain-secrets-agenix--bare-metal-nixos-install-disko)
+- [Encrypted Secrets (`agenix`) & Bare-Metal NixOS Install (`disko`)](#encrypted-secrets-agenix--bare-metal-nixos-install-disko)
 - [CLI Commands Reference](#cli-commands-reference)
 - [Project Structure](#project-structure)
 - [Frequently Asked Questions (FAQ)](#frequently-asked-questions-faq)
@@ -38,7 +39,7 @@ In practice, asking an AI coding agent to write a NixOS or `nix-darwin` configur
 This repository gives you and your coding agent a battle-tested foundation from day one:
 
 - **One single source of truth** — No duplicated starter folders or destructive `sed` placeholder scripts. Click **"Use this template"**, fork the repository, or run `nix flake init -t github:dustinlyons/nixos-config`.
-- **One central config file ([`user.nix`](user.nix))** — Configure your username, git identity, hostnames, NixOS Wayland desktop, AI dev toolchain, and `agenix` secrets toggle in a single declarative file.
+- **One central config file ([`user.nix`](user.nix))** — Configure your username, git identity, hostnames, shell, editors, coding agents, terminals, NixOS Wayland desktop, and `agenix` secrets in a single declarative file.
 - **Built-in agent invariants & playbooks** — Vendor-neutral [`AGENTS.md`](AGENTS.md) (+ [`CLAUDE.md`](CLAUDE.md)) and 4 bundled agent skills under [`.agents/skills/`](.agents/skills/) for migrating an existing Mac or Linux machine, adding packages/casks, upgrading/debugging flakes, and setting up encrypted secrets.
 - **Deterministic verification harness** — `nix run .#verify` checks git tracking, runs `statix` and `deadnix`, and dry-builds your full OS closure without `sudo` or host mutation. `nix run .#diff` prints an exact `nvd` package diff before switching.
 - **Strict safety rails** — Agents verify and diff before proposing `nix run .#build-switch`, never commit unencrypted secrets, and never run destructive disk or switch commands without explicit confirmation.
@@ -49,9 +50,8 @@ This repository gives you and your coding agent a battle-tested foundation from 
 
 - **Cross-Platform Nix Flakes (macOS + NixOS):** Share packages, shell config, git, tmux, vim, direnv, and dotfiles across Apple Silicon macOS (`aarch64-darwin`) and NixOS (`x86_64-linux`, `aarch64-linux`).
 - **Declarative macOS with `nix-darwin` & `nix-homebrew`:** Manage macOS system defaults, Homebrew Casks, Mac App Store apps (`mas`), and an optional declarative Dock.
-- **Built-in Home Manager:** Preconfigured `zsh`, `starship`, `direnv` + `nix-direnv`, `fzf`, `git`, `vim`, `tmux`, and `ssh`—with `backupFileExtension = "hm-bak"` so existing dotfiles are safely backed up.
+- **Built-in Home Manager & Pick-Your-Own Tools:** Choose your shell (`zsh`, `fish`, `nushell`), multiplexer (`tmux`, `zellij`), editors (`vim`, `neovim`, `emacs`, `helix`, `vscode`, `zed`, `cursor`, `antigravity-ide`), coding agents (`claude-code`, `codex`, `antigravity`, `opencode`, `aider`), terminals (`ghostty`, `alacritty`, `kitty`, `wezterm`), and CLI power tools (`lazygit`, `jujutsu`, `zoxide`, `atuin`) right in [`user.nix`](user.nix)—with `backupFileExtension = "hm-bak"` so existing dotfiles are safely backed up.
 - **Selectable NixOS Wayland Desktops:** Minimal CLI/server base by default, with 1-line toggles for **KDE Plasma 6**, **GNOME**, **Hyprland**, and **Niri**.
-- **Opt-in AI Coding Toolchain:** Toggle `features.aiTools = true` in [`user.nix`](user.nix) to include `claude-code`, `codex`, and `opencode` alongside `ripgrep`, `fd`, `jq`, `gh`, `bat`, `eza`, and `direnv`.
 - **Declarative Disks (`disko`) & Secrets (`agenix`):** Bare-metal/VM NixOS partitioning with `disko` and opt-in encrypted secrets with `agenix`.
 - **Auto-Loading Nix Overlays:** Drop any `*.nix` file in [`overlays/`](overlays/), stage it with `git add`, and it applies automatically.
 - **Continuous Integration:** Every commit is verified on both NixOS (`ubuntu-latest`) and macOS (`macos-latest`) runners via GitHub Actions.
@@ -125,6 +125,21 @@ Prefer editing by hand? No AI tool is required.
 
 ---
 
+## Selectable Tools (Editors, Coding Agents, Terminals, Shell & Multiplexer)
+
+Pick exactly the tools you use in [`user.nix`](user.nix) (or via `nix run .#apply` / your coding agent)—everything works cross-platform on both macOS and NixOS:
+
+| Key in `user.nix` | Choices | Default |
+|---|---|---|
+| `tools.shell` | `"zsh"`, `"fish"`, `"nushell"` | `"zsh"` |
+| `tools.multiplexer` | `"tmux"`, `"zellij"`, `"none"` | `"tmux"` |
+| `tools.editors` | `"vim"`, `"neovim"`, `"emacs"`, `"helix"`, `"vscode"`, `"zed"`, `"cursor"`, `"antigravity-ide"` | `[ "vim" ]` |
+| `tools.agents` | `"claude-code"`, `"codex"`, `"antigravity"`, `"opencode"`, `"aider"` | `[ ]` |
+| `tools.terminals` | `"ghostty"`, `"alacritty"`, `"kitty"`, `"wezterm"` | `[ ]` |
+| `tools.cli` | `"lazygit"`, `"jujutsu"`, `"zoxide"`, `"atuin"` | `[ ]` |
+
+---
+
 ## NixOS Desktop Environments (KDE Plasma 6, GNOME, Hyprland, Niri)
 
 By default, NixOS installs a clean, minimal CLI/server base (`features.desktop = "none"`). Switch to a full Wayland desktop by editing one line in [`user.nix`](user.nix) (or asking your agent):
@@ -148,10 +163,7 @@ By default, NixOS installs a clean, minimal CLI/server base (`features.desktop =
 
 ---
 
-## AI Coding Toolchain, Secrets (`agenix`) & Bare-Metal NixOS Install (`disko`)
-
-### AI Coding Toolchain (`features.aiTools`)
-Set `features.aiTools = true;` in [`user.nix`](user.nix) to install `claude-code`, `codex`, and `opencode` via [`modules/shared/packages.nix`](modules/shared/packages.nix). Everyday agent-friendly tools (`direnv` + `nix-direnv`, `ripgrep`, `fd`, `jq`, `gh`, `fzf`, `bat`, `eza`) are installed by default.
+## Encrypted Secrets (`agenix`) & Bare-Metal NixOS Install (`disko`)
 
 ### Declarative Encrypted Secrets (`agenix`)
 Set `features.secrets = true;` in [`user.nix`](user.nix), uncomment the `secrets` input in [`flake.nix`](flake.nix), and declare `.age` secrets in [`modules/shared/secrets.nix`](modules/shared/secrets.nix)—or prompt your agent to run the [`setup-secrets`](.agents/skills/setup-secrets/SKILL.md) skill.
@@ -212,8 +224,8 @@ All commands are generated via `pkgs.writeShellApplication` in [`lib/mkApps.nix`
 ├── modules/
 │   ├── shared/
 │   │   ├── default.nix              # nixpkgs config + auto-loading overlays
-│   │   ├── packages.nix             # Cross-platform packages (+ opt-in features.aiTools)
-│   │   ├── home-manager.nix         # Shared zsh, starship, direnv, fzf, git, vim, tmux, ssh
+│   │   ├── packages.nix             # Cross-platform packages & selectable tools
+│   │   ├── home-manager.nix         # Shared shell, editor, multiplexer, git, direnv, ssh
 │   │   ├── files.nix                # Extra shared dotfiles
 │   │   └── secrets.nix              # Opt-in agenix secrets (features.secrets)
 │   ├── darwin/                      # macOS defaults, Homebrew casks, optional declarative Dock

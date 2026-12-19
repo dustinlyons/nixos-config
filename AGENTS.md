@@ -10,8 +10,8 @@ Guidelines for coding agents working in this Nix Flakes repository (macOS + NixO
 2. **Git-track before Nix evaluates:** Nix flakes ignore untracked files. Stage every new file (`git add`) before running any `nix` command.
 3. **No raw secrets in the repo:** Never commit unencrypted secrets, private keys, or API tokens, and never ask the user to paste raw secrets into chat. Encrypted `.age` secrets belong in a separate private `nix-secrets` repository managed via `agenix`.
 4. **Never hand-edit `flake.lock`:** Always use `nix flake update` (or `nix flake update <input>`).
-5. **Single source of truth for user/host settings:** Keep identity, hostnames, and feature toggles (`desktop`, `aiTools`, `secrets`, `docker`, `manageDock`) in `user.nix`—do not duplicate them across modules.
-6. **No duplicate wrapped binaries:** Tools configured via Home Manager (`programs.vim`, `programs.tmux`, `programs.git`, `programs.fzf`, `programs.starship`, `programs.direnv`) must not also be listed raw in `modules/shared/packages.nix`, or `buildEnv` will fail on subpath collisions.
+5. **Single source of truth for user/host settings:** Keep identity, hostnames, tool choices (`tools.*`), and feature toggles (`desktop`, `secrets`, `docker`, `manageDock`) in `user.nix`—do not duplicate them across modules.
+6. **No duplicate wrapped binaries:** Tools configured via Home Manager (`programs.vim`, `programs.neovim`, `programs.emacs`, `programs.helix`, `programs.tmux`, `programs.zellij`, `programs.git`, `programs.fzf`, `programs.starship`, `programs.direnv`, `programs.zoxide`, `programs.atuin`) must not also be listed raw in `modules/shared/packages.nix`, or `buildEnv` will fail on subpath collisions.
 7. **Preserve existing dotfiles:** Home Manager uses `backupFileExtension = "hm-bak"`, and you should still warn the user before taking over an existing customized shell or git config.
 8. **Auto-loading overlays:** Any `*.nix` file dropped in `overlays/` (and staged with `git add`) is loaded automatically—do not wire overlays manually.
 

@@ -18,7 +18,7 @@
         userConfig
         ;
     };
-    stateVersion = "25.05";
+    stateVersion = "26.11";
   };
 
   programs = import ../shared/home-manager.nix {
