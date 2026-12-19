@@ -36,7 +36,8 @@ nix run .#diff
 Only after `nix run .#verify` exits `0` and you have shared the `nix run .#diff` output with the user should you ask whether they want to apply changes with `nix run .#build-switch`.
 
 Other helper commands:
-- `nix flake check` — runs pure lint checks (`statix`, `deadnix`) and validates flake outputs.
+- `nix flake check` — runs pure lint, formatting, evaluation matrix, and agent-skill checks.
+- `nix run .#test` — runs isolated integration tests for templates, `apply`, `verify`, and `keys`.
 - `nix fmt` — formats Nix files with `nixfmt`.
 - `nix run .#apply` — populates `user.nix` interactively or via flags (`nix run .#apply -- --help`).
 

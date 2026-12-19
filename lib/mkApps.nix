@@ -457,6 +457,108 @@ let
       echo "Installation complete. Reboot and log in as '${userConfig.username}'."
     '';
   };
+
+  testApp = mkShellApp {
+    name = "test";
+    description = "Run isolated integration tests for templates, apply, verify, and keys";
+    runtimeInputs = with pkgs; [
+      gnugrep
+    ];
+    text = ''
+      repo_root="$(pwd)"
+      if [ ! -f "$repo_root/flake.nix" ] || [ ! -f "$repo_root/user.nix" ]; then
+        echo "ERROR: Run nix run .#test from the repository root." >&2
+        exit 1
+      fi
+
+      tmpdir="$(mktemp -d)"
+      trap 'rm -rf "$tmpdir"' EXIT
+
+      pass() { echo "  PASS: $1"; }
+      fail() { echo "  FAIL: $1" >&2; exit 1; }
+
+      echo "==> 1. Testing nix flake init (default & #starter templates)..."
+      mkdir -p "$tmpdir/default-repo" "$tmpdir/starter-repo"
+      (
+        cd "$tmpdir/default-repo"
+        nix --extra-experimental-features 'nix-command flakes' flake init -t "$repo_root" >/dev/null
+        for required in AGENTS.md CLAUDE.md flake.nix user.nix lib/mkApps.nix .agents/skills/migrate-machine/SKILL.md; do
+          [ -f "$required" ] || fail "default template missing $required"
+        done
+      )
+      pass "default template initializes complete repository"
+
+      (
+        cd "$tmpdir/starter-repo"
+        nix --extra-experimental-features 'nix-command flakes' flake init -t "$repo_root#starter" >/dev/null
+        for required in AGENTS.md CLAUDE.md flake.nix user.nix; do
+          [ -f "$required" ] || fail "#starter template missing $required"
+        done
+      )
+      pass "#starter alias initializes complete repository"
+
+      echo "==> 2. Testing apply CLI (valid flags + validation errors)..."
+      (
+        cd "$tmpdir/default-repo"
+        git init -q
+        git config user.name "Test Runner"
+        git config user.email "test@example.com"
+        git add -A
+
+        nix --extra-experimental-features 'nix-command flakes' run .#apply -- \
+          --yes \
+          --username "alice" \
+          --name "Alice Example" \
+          --email "alice@example.com" \
+          --hostname "testbox" \
+          --desktop "niri" \
+          --ai-tools "true" >/dev/null
+
+        actual_user="$(nix --extra-experimental-features 'nix-command flakes' eval --raw --file user.nix username)"
+        actual_desktop="$(nix --extra-experimental-features 'nix-command flakes' eval --raw --file user.nix features.desktop)"
+        actual_ai="$(nix --extra-experimental-features 'nix-command flakes' eval --file user.nix features.aiTools)"
+
+        [ "$actual_user" = "alice" ] || fail "expected username=alice, got $actual_user"
+        [ "$actual_desktop" = "niri" ] || fail "expected desktop=niri, got $actual_desktop"
+        [ "$actual_ai" = "true" ] || fail "expected aiTools=true, got $actual_ai"
+
+        if nix --extra-experimental-features 'nix-command flakes' run .#apply -- --yes --desktop "bogus-wm" >/dev/null 2>&1; then
+          fail "apply accepted invalid --desktop value"
+        fi
+
+        if nix --extra-experimental-features 'nix-command flakes' run .#apply -- --yes --ai-tools "maybe" >/dev/null 2>&1; then
+          fail "apply accepted invalid --ai-tools value"
+        fi
+      )
+      pass "apply updates user.nix cleanly and rejects invalid inputs"
+
+      echo "==> 3. Testing verify catches untracked .nix files..."
+      (
+        cd "$tmpdir/default-repo"
+        echo "{ }" > untracked-test.nix
+        out=""
+        if out="$(nix --extra-experimental-features 'nix-command flakes' run .#verify 2>&1)"; then
+          fail "verify succeeded despite untracked .nix file"
+        fi
+        echo "$out" | grep -q "Untracked .nix files detected" || fail "verify did not report untracked .nix files"
+        rm -f untracked-test.nix
+      )
+      pass "verify rejects untracked .nix files"
+
+      echo "==> 4. Testing keys check in isolated HOME..."
+      fake_home="$tmpdir/home"
+      mkdir -p "$fake_home/.ssh"
+      if HOME="$fake_home" nix --extra-experimental-features 'nix-command flakes' run "$repo_root#keys" -- check >/dev/null 2>&1; then
+        fail "keys check passed when keys were missing"
+      fi
+      touch "$fake_home/.ssh/id_ed25519" "$fake_home/.ssh/id_ed25519_agenix"
+      HOME="$fake_home" nix --extra-experimental-features 'nix-command flakes' run "$repo_root#keys" -- check >/dev/null
+      pass "keys check detects missing and present keys accurately"
+
+      echo ""
+      echo "OK: All integration tests passed."
+    '';
+  };
 in
 {
   verify = verifyApp;
@@ -467,6 +569,7 @@ in
   rollback = rollbackApp;
   clean = cleanApp;
   keys = keysApp;
+  test = testApp;
 }
 // lib.optionalAttrs isLinux {
   install = installApp;

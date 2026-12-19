@@ -182,8 +182,9 @@ All commands are generated via `pkgs.writeShellApplication` in [`lib/mkApps.nix`
 | `nix run .#clean` | Garbage-collects generations older than 14 days (pass e.g. `30d`) and optimizes store | Yes |
 | `nix run .#keys -- create\|check` | Creates or verifies `~/.ssh/id_ed25519` and `~/.ssh/id_ed25519_agenix` | `~/.ssh` only |
 | `nix run .#install` | Bare-metal / VM NixOS installer using `disko` (NixOS live ISO only) | Destructive |
+| `nix run .#test` | Runs isolated integration tests for templates, `apply`, `verify`, and `keys` | No |
 | `nix fmt` | Formats all `.nix` files with `nixfmt` | Repo only |
-| `nix flake check` | Runs pure CI checks (`statix`, `deadnix`) and validates flake outputs | No |
+| `nix flake check` | Runs pure checks (`statix`, `deadnix`, `nixfmt`, `eval-matrix`, `agent-skills`) | No |
 
 ---
 
@@ -221,7 +222,8 @@ All commands are generated via `pkgs.writeShellApplication` in [`lib/mkApps.nix`
 │       ├── packages.nix             # Linux-only packages
 │       ├── home-manager.nix         # Linux Home Manager entrypoint
 │       └── desktop/                 # Opt-in Wayland desktops: kde, gnome, hyprland, niri
-└── overlays/                        # Drop any *.nix file here to auto-apply an overlay
+├── overlays/                        # Drop any *.nix file here to auto-apply an overlay
+└── tests/                           # Pure Nix evaluation matrix & invariant checks
 ```
 
 ---

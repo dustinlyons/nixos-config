@@ -8,7 +8,7 @@ on:
 
 jobs:
   nixos:
-    name: NixOS (verify & eval profiles)
+    name: NixOS (checks, integration tests & verify)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -27,23 +27,17 @@ jobs:
           primary-key: nix-linux-${{ hashFiles('**/*.nix', 'flake.lock') }}
           restore-prefixes-first-match: nix-linux-
 
-      - name: Run flake checks (statix & deadnix)
-        run: nix flake check --no-build
+      - name: Run pure flake checks (statix, deadnix, nixfmt, eval-matrix, agent-skills)
+        run: nix flake check
 
-      - name: Run verify harness (lint + dry build)
+      - name: Run CLI & template integration tests
+        run: nix run .#test
+
+      - name: Run verify harness (dry build)
         run: nix run .#verify
 
-      - name: Evaluate all NixOS desktop profiles & aiTools
-        run: |
-          for desktop in kde gnome hyprland niri; do
-            echo "==> Evaluating desktop=$desktop (aiTools=true)..."
-            nix run .#apply -- --yes --desktop "$desktop" --ai-tools true
-            nix eval .#nixosConfigurations.x86_64-linux.config.system.build.toplevel.drvPath
-          done
-          git checkout -- user.nix
-
   darwin:
-    name: macOS (verify)
+    name: macOS (checks, integration tests & verify)
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -58,5 +52,11 @@ jobs:
           primary-key: nix-darwin-${{ hashFiles('**/*.nix', 'flake.lock') }}
           restore-prefixes-first-match: nix-darwin-
 
-      - name: Run verify harness (lint + dry build)
+      - name: Run pure flake checks
+        run: nix flake check
+
+      - name: Run CLI & template integration tests
+        run: nix run .#test
+
+      - name: Run verify harness (dry build)
         run: nix run .#verify
