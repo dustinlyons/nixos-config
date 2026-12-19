@@ -270,6 +270,7 @@ Yes. `templates.starter` is kept as a backwards-compatible alias to `templates.d
 
 ## Contributing & Feedback
 
+- **Real-World Production Example:** Want to see a full personal homelab built with NixOS + macOS (workstations, Home Assistant, Jenkins, GitHub runners, and backups)? Check out [dustinlyons/nix-homelab](https://github.com/dustinlyons/nix-homelab).
 - **Questions & Ideas:** Open a thread in [GitHub Discussions](https://github.com/dustinlyons/nixos-config/discussions).
 - **Pull Requests:** Every contribution edits one clean codebase at the root—run `nix run .#verify` before opening a PR.
 
