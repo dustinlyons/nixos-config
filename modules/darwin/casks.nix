@@ -1,35 +1,19 @@
-_:
-
+# Homebrew Casks for macOS GUI applications.
+# Search available casks with: brew search --cask <name>
+# Or ask your coding agent to add/remove apps via the `add-software` skill.
 [
-  # Development Tools
-  "claude"
-  "insomnia"
-  "tableplus"
-  "ngrok"
-  "postico"
-  "visual-studio-code"
-  "wireshark-app"
-
-  # Communication Tools
-  "discord"
-  "loom"
-  "slack"
-  "telegram"
-  "zoom"
-
-  # Utility Tools
-  "appcleaner"
-  "syncthing-app"
-  "tailscale-app"
-
-  # Entertainment Tools
-  "steam"
-  "vlc"
-
-  # Productivity Tools
-  "raycast"
-  "asana"
-
-  # Browsers
-  "google-chrome"
+  # Examples (uncomment or add your own):
+  # "1password"
+  # "arc"
+  # "cursor"
+  # "docker"
+  # "ghostty"
+  # "google-chrome"
+  # "iterm2"
+  # "obsidian"
+  # "raycast"
+  # "rectangle"
+  # "slack"
+  # "spotify"
+  # "visual-studio-code"
 ]

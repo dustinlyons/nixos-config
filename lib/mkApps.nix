@@ -1,0 +1,473 @@
+{
+  pkgs,
+  lib,
+  system,
+  userConfig,
+}:
+
+let
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  isLinux = pkgs.stdenv.hostPlatform.isLinux;
+
+  buildTarget =
+    if isDarwin then
+      ".#darwinConfigurations.${system}.system"
+    else
+      ".#nixosConfigurations.${system}.config.system.build.toplevel";
+
+  # Shared shell snippet: catch untracked .nix files before Nix evaluates the flake.
+  checkUntrackedNix = ''
+    if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+      untracked="$(git ls-files --others --exclude-standard -- '*.nix')"
+      if [ -n "$untracked" ]; then
+        echo "ERROR: Untracked .nix files detected (Nix flakes ignore untracked files):" >&2
+        echo "$untracked" >&2
+        echo "Run 'git add <file>' and try again." >&2
+        exit 1
+      fi
+    fi
+  '';
+
+  mkShellApp =
+    {
+      name,
+      description,
+      runtimeInputs ? [ ],
+      text,
+    }:
+    let
+      app = pkgs.writeShellApplication {
+        inherit name text;
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.git
+          pkgs.nix
+        ]
+        ++ runtimeInputs;
+      };
+    in
+    {
+      type = "app";
+      program = "${app}/bin/${name}";
+      meta = {
+        inherit description;
+      };
+    };
+
+  verifyApp = mkShellApp {
+    name = "verify";
+    description = "Verify git tracking, statix, deadnix, and dry-build the host configuration";
+    runtimeInputs = with pkgs; [
+      deadnix
+      statix
+    ];
+    text = ''
+      echo "==> Checking git tracking for .nix files..."
+      ${checkUntrackedNix}
+
+      echo "==> Linting with statix..."
+      statix check .
+
+      echo "==> Checking for unused bindings with deadnix..."
+      deadnix --fail .
+
+      echo "==> Dry-building ${buildTarget}..."
+      nix --extra-experimental-features 'nix-command flakes' build --no-link "${buildTarget}"
+
+      echo ""
+      echo "OK: All verification checks passed for ${system}."
+    '';
+  };
+
+  buildApp = mkShellApp {
+    name = "build";
+    description = "Dry-build the current platform system closure";
+    text = ''
+      ${checkUntrackedNix}
+      echo "==> Building ${buildTarget}..."
+      nix --extra-experimental-features 'nix-command flakes' build "${buildTarget}" -o result
+      echo "Built: $(readlink -f result)"
+    '';
+  };
+
+  diffApp = mkShellApp {
+    name = "diff";
+    description = "Dry-build and show nvd closure diff against /run/current-system";
+    runtimeInputs = with pkgs; [ nvd ];
+    text = ''
+      ${checkUntrackedNix}
+      tmpdir="$(mktemp -d)"
+      trap 'rm -rf "$tmpdir"' EXIT
+
+      echo "==> Building ${buildTarget} for diff..."
+      nix --extra-experimental-features 'nix-command flakes' build "${buildTarget}" -o "$tmpdir/result"
+
+      if [ -e /run/current-system ]; then
+        echo "==> Closure diff (/run/current-system -> new build):"
+        nvd diff /run/current-system "$tmpdir/result"
+      else
+        echo "No /run/current-system found (first-time installation). Built closure:"
+        readlink -f "$tmpdir/result"
+      fi
+    '';
+  };
+
+  buildSwitchApp = mkShellApp {
+    name = "build-switch";
+    description = "Build, preview diff, and activate the new system generation";
+    runtimeInputs = with pkgs; [ nvd ];
+    text =
+      if isDarwin then
+        ''
+          ${checkUntrackedNix}
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "$tmpdir"' EXIT
+
+          echo "==> Building ${buildTarget}..."
+          nix --extra-experimental-features 'nix-command flakes' build "${buildTarget}" -o "$tmpdir/result"
+
+          if [ -e /run/current-system ]; then
+            echo "==> Changes to be applied:"
+            nvd diff /run/current-system "$tmpdir/result" || true
+          fi
+
+          echo "==> Switching macOS generation..."
+          if command -v darwin-rebuild >/dev/null 2>&1; then
+            sudo darwin-rebuild switch --flake ".#${system}" "$@"
+          else
+            sudo "$tmpdir/result/sw/bin/darwin-rebuild" switch --flake ".#${system}" "$@"
+          fi
+        ''
+      else
+        ''
+          ${checkUntrackedNix}
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "$tmpdir"' EXIT
+
+          echo "==> Building ${buildTarget}..."
+          nix --extra-experimental-features 'nix-command flakes' build "${buildTarget}" -o "$tmpdir/result"
+
+          if [ -e /run/current-system ]; then
+            echo "==> Changes to be applied:"
+            nvd diff /run/current-system "$tmpdir/result" || true
+          fi
+
+          echo "==> Switching NixOS generation..."
+          sudo nixos-rebuild switch --flake ".#${system}" "$@"
+        '';
+  };
+
+  rollbackApp = mkShellApp {
+    name = "rollback";
+    description = "Roll back to the previous macOS or NixOS generation";
+    text =
+      if isDarwin then
+        ''
+          echo "==> Rolling back macOS generation..."
+          sudo darwin-rebuild switch --rollback
+        ''
+      else
+        ''
+          echo "==> Rolling back NixOS generation..."
+          sudo nixos-rebuild switch --rollback
+        '';
+  };
+
+  cleanApp = mkShellApp {
+    name = "clean";
+    description = "Garbage-collect old Nix generations and optimize the Nix store";
+    text = ''
+      days="''${1:-14d}"
+      echo "==> Garbage-collecting Nix generations older than $days..."
+      nix-collect-garbage --delete-older-than "$days"
+      ${lib.optionalString isLinux ''
+        if [ -e /etc/NIXOS ]; then
+          sudo nix-collect-garbage --delete-older-than "$days"
+        fi
+      ''}
+      echo "==> Optimizing Nix store..."
+      nix store optimise
+    '';
+  };
+
+  applyApp = mkShellApp {
+    name = "apply";
+    description = "Configure user.nix interactively or via flags";
+    runtimeInputs =
+      with pkgs;
+      [
+        gnugrep
+        nixfmt
+      ]
+      ++ lib.optionals isLinux [ iproute2 ];
+    text = ''
+      if [ ! -f user.nix ]; then
+        echo "ERROR: Run this command from the repository root (user.nix not found)." >&2
+        exit 1
+      fi
+
+      username="$(whoami)"
+      if [ "$username" = "root" ] || [ "$username" = "nixos" ]; then
+        username="${userConfig.username}"
+      fi
+      full_name="$(git config --get user.name 2>/dev/null || echo "${userConfig.fullName}")"
+      email="$(git config --get user.email 2>/dev/null || echo "${userConfig.email}")"
+      darwin_host="${userConfig.hosts.darwin.hostname}"
+      nixos_host="${userConfig.hosts.nixos.hostname}"
+      interface="${userConfig.hosts.nixos.interface}"
+      disk="${userConfig.hosts.nixos.disk}"
+      timezone="${userConfig.hosts.nixos.timeZone}"
+      desktop="${userConfig.features.desktop}"
+      ai_tools="${lib.boolToString userConfig.features.aiTools}"
+      secrets="${lib.boolToString userConfig.features.secrets}"
+      docker="${lib.boolToString userConfig.features.docker}"
+      manage_dock="${lib.boolToString userConfig.hosts.darwin.manageDock}"
+      non_interactive=0
+
+      ${lib.optionalString isLinux ''
+        detected_iface="$(ip -o -4 route show to default 2>/dev/null | awk '{print $5}' | head -n1 || true)"
+        if [ -n "$detected_iface" ]; then
+          interface="$detected_iface"
+        fi
+      ''}
+
+      ${lib.optionalString isDarwin ''
+        detected_host="$(scutil --get LocalHostName 2>/dev/null || hostname -s || true)"
+        if [ -n "$detected_host" ]; then
+          darwin_host="$detected_host"
+        fi
+      ''}
+
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --username) username="$2"; shift 2 ;;
+          --name) full_name="$2"; shift 2 ;;
+          --email) email="$2"; shift 2 ;;
+          --hostname)
+            ${if isDarwin then ''darwin_host="$2"'' else ''nixos_host="$2"''}
+            shift 2 ;;
+          --interface) interface="$2"; shift 2 ;;
+          --disk) disk="$2"; shift 2 ;;
+          --timezone) timezone="$2"; shift 2 ;;
+          --desktop) desktop="$2"; shift 2 ;;
+          --ai-tools) ai_tools="$2"; shift 2 ;;
+          --secrets) secrets="$2"; shift 2 ;;
+          --yes|-y) non_interactive=1; shift ;;
+          --help|-h)
+            cat <<'EOF'
+      Usage: nix run .#apply [options]
+
+      Updates user.nix with your personal & host settings.
+
+      Options:
+        --username <user>      System username
+        --name <full name>     Git user.name
+        --email <email>        Git user.email
+        --hostname <host>      Hostname for current OS
+        --interface <iface>    NixOS primary network interface
+        --disk <disk>          NixOS boot disk (e.g. nvme0n1, sda)
+        --timezone <tz>        NixOS timezone (e.g. America/New_York)
+        --desktop <profile>    none | kde | gnome | hyprland | niri
+        --ai-tools <bool>      true | false
+        --secrets <bool>       true | false
+        -y, --yes              Non-interactive mode (accept defaults/flags)
+      EOF
+            exit 0
+            ;;
+          *)
+            echo "Unknown option: $1 (try --help)" >&2
+            exit 1
+            ;;
+        esac
+      done
+
+      prompt_val() {
+        local label="$1"
+        local current="$2"
+        local reply=""
+        read -r -p "$label [$current]: " reply
+        echo "''${reply:-$current}"
+      }
+
+      if [ "$non_interactive" -eq 0 ]; then
+        echo "==> Configure user.nix (press Enter to keep default)"
+        username="$(prompt_val "Username" "$username")"
+        full_name="$(prompt_val "Full name (git)" "$full_name")"
+        email="$(prompt_val "Email (git)" "$email")"
+        ${
+          if isDarwin then
+            ''
+              darwin_host="$(prompt_val "macOS hostname" "$darwin_host")"
+            ''
+          else
+            ''
+              nixos_host="$(prompt_val "NixOS hostname" "$nixos_host")"
+              interface="$(prompt_val "Primary network interface" "$interface")"
+              disk="$(prompt_val "Install boot disk (without /dev/)" "$disk")"
+              timezone="$(prompt_val "Time zone" "$timezone")"
+              desktop="$(prompt_val "NixOS desktop (none|kde|gnome|hyprland|niri)" "$desktop")"
+            ''
+        }
+        ai_tools="$(prompt_val "Enable AI dev tools in packages.nix (true|false)" "$ai_tools")"
+      fi
+
+      case "$desktop" in
+        none|kde|gnome|hyprland|niri) ;;
+        *)
+          echo "ERROR: Invalid desktop '$desktop'. Expected: none, kde, gnome, hyprland, or niri." >&2
+          exit 1
+          ;;
+      esac
+
+      for b in "$ai_tools" "$secrets" "$docker" "$manage_dock"; do
+        if [ "$b" != "true" ] && [ "$b" != "false" ]; then
+          echo "ERROR: Boolean flags must be 'true' or 'false' (got '$b')." >&2
+          exit 1
+        fi
+      done
+
+      darwin_system="${if isDarwin then system else userConfig.hosts.darwin.system}"
+      nixos_system="${if isLinux then system else userConfig.hosts.nixos.system}"
+
+      cat > user.nix <<EOF
+      # Central configuration for your user, hosts, and optional features.
+      # Edit this file directly, run \`nix run .#apply\`, or ask your coding agent to configure it.
+      {
+        username = "$username";
+        fullName = "$full_name";
+        email = "$email";
+
+        # Public SSH keys authorized on NixOS hosts (e.g. "ssh-ed25519 AAAA...").
+        sshKeys = [ ];
+
+        hosts = {
+          darwin = {
+            hostname = "$darwin_host";
+            system = "$darwin_system";
+            manageDock = $manage_dock;
+          };
+
+          nixos = {
+            hostname = "$nixos_host";
+            system = "$nixos_system";
+            interface = "$interface";
+            disk = "$disk";
+            timeZone = "$timezone";
+          };
+        };
+
+        features = {
+          desktop = "$desktop";
+          aiTools = $ai_tools;
+          secrets = $secrets;
+          docker = $docker;
+        };
+      }
+      EOF
+
+      nixfmt user.nix
+      echo ""
+      echo "Updated user.nix. Next step: git add user.nix && nix run .#verify"
+    '';
+  };
+
+  keysApp = mkShellApp {
+    name = "keys";
+    description = "Create or verify SSH/agenix keys in ~/.ssh";
+    runtimeInputs = with pkgs; [ openssh ];
+    text = ''
+      cmd="''${1:-help}"
+      ssh_dir="$HOME/.ssh"
+      mkdir -p "$ssh_dir"
+      chmod 700 "$ssh_dir"
+
+      case "$cmd" in
+        create)
+          for key in id_ed25519 id_ed25519_agenix; do
+            target="$ssh_dir/$key"
+            if [ -f "$target" ]; then
+              echo "Exists: $target (skipping)"
+            else
+              echo "Generating $target..."
+              ssh-keygen -t ed25519 -f "$target" -C "${userConfig.email}"
+              chmod 600 "$target"
+              chmod 644 "$target.pub"
+            fi
+          done
+          echo ""
+          echo "Public keys:"
+          cat "$ssh_dir/id_ed25519.pub"
+          cat "$ssh_dir/id_ed25519_agenix.pub"
+          ;;
+        check)
+          missing=0
+          for key in id_ed25519 id_ed25519_agenix; do
+            if [ -f "$ssh_dir/$key" ]; then
+              echo "OK: $ssh_dir/$key"
+            else
+              echo "MISSING: $ssh_dir/$key"
+              missing=1
+            fi
+          done
+          exit "$missing"
+          ;;
+        *)
+          cat <<'EOF'
+      Usage: nix run .#keys -- <command>
+
+      Commands:
+        create   Generate ~/.ssh/id_ed25519 and ~/.ssh/id_ed25519_agenix if missing
+        check    Verify required SSH/agenix keys exist in ~/.ssh
+      EOF
+          ;;
+      esac
+    '';
+  };
+
+  installApp = mkShellApp {
+    name = "install";
+    description = "Partition disk with disko and install NixOS from the live ISO";
+    text = ''
+      if [ ! -e /etc/NIXOS ]; then
+        echo "ERROR: nix run .#install must be run inside the NixOS live installer environment." >&2
+        exit 1
+      fi
+
+      echo "WARNING: This will partition and erase /dev/${userConfig.hosts.nixos.disk} using disko"
+      echo "and install NixOS for host '${userConfig.hosts.nixos.hostname}' (user: '${userConfig.username}')."
+      read -r -p "Type 'ERASE ${userConfig.hosts.nixos.disk}' to continue: " confirm
+      if [ "$confirm" != "ERASE ${userConfig.hosts.nixos.disk}" ]; then
+        echo "Cancelled."
+        exit 1
+      fi
+
+      echo "==> Running disko against hosts/nixos/disk-config.nix..."
+      sudo nix --extra-experimental-features 'nix-command flakes' run \
+        github:nix-community/disko -- --mode zap_create_mount ./hosts/nixos/disk-config.nix
+
+      echo "==> Copying flake to /mnt/etc/nixos..."
+      sudo mkdir -p /mnt/etc/nixos
+      sudo cp -r . /mnt/etc/nixos
+      cd /mnt/etc/nixos
+
+      echo "==> Running nixos-install --flake .#${system}..."
+      sudo nixos-install --flake ".#${system}" "$@"
+
+      echo ""
+      echo "Installation complete. Reboot and log in as '${userConfig.username}'."
+    '';
+  };
+in
+{
+  verify = verifyApp;
+  build = buildApp;
+  diff = diffApp;
+  build-switch = buildSwitchApp;
+  apply = applyApp;
+  rollback = rollbackApp;
+  clean = cleanApp;
+  keys = keysApp;
+}
+// lib.optionalAttrs isLinux {
+  install = installApp;
+}
