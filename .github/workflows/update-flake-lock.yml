@@ -2,67 +2,28 @@ name: Update Flake Lock
 
 on:
   schedule:
-    - cron: '0 23 * * 0' # Every Sunday at 11:00 PM
+    - cron: '0 23 * * 0' # Every Sunday at 23:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
 
 jobs:
-  check-build:
-    uses: ./.github/workflows/build-template.yml
-    with:
-      template: 'starter'
-      arch: 'x86_64-linux'
-
   update-flake:
     runs-on: ubuntu-latest
-    needs: check-build
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@v4
 
       - name: Install Nix
-        uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
-
-      - name: Set up cache
-        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.nix', '**/flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}
-
-      - name: Initalize flake
-        run: |
-          mkdir -p my-config && cd my-config
-          nix flake --extra-experimental-features 'nix-command flakes' init -t github:dustinlyons/nixos-config#starter
-
-      - name: Apply CI User Info
-        run: |
-          # Set basic values for variables
-          export USERNAME="ciuser"
-          export GIT_EMAIL="ciuser@example.com"
-          export GIT_NAME="CI User"
-          export PRIMARY_IFACE="eth0"
-          export HOST_NAME="ci-host"
-          export BOOT_DISK="sda"
-
-          # Function to replace tokens in each file
-          replace_tokens() {
-            local file="$1"
-            if [[ $(basename "$file") != "apply" ]]; then
-              sed -i -e "s/%USER%/$USERNAME/g" -e "s/%EMAIL%/$GIT_EMAIL/g" -e "s/%NAME%/$GIT_NAME/g" \
-                     -e "s/%INTERFACE%/$PRIMARY_IFACE/g" -e "s/%DISK%/$BOOT_DISK/g" -e "s/%HOST%/$HOST_NAME/g" "$file"
-            fi
-          }
-
-          # Traverse directories and replace tokens in each Nix file
-          export -f replace_tokens
-          cd /home/runner/work/nixos-config/nixos-config/my-config
-          find . -type f -exec bash -c 'replace_tokens "$0"' {} \;
-
-          echo "$USERNAME" > /tmp/username.txt
+        uses: DeterminateSystems/nix-installer-action@main
 
       - name: Update flake.lock
-        uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3 # v29
+        uses: DeterminateSystems/update-flake-lock@v29
         with:
-          token: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
-          pr-title: "Update flake.lock"
+          token: ${{ secrets.GH_TOKEN_FOR_UPDATES || secrets.GITHUB_TOKEN }}
+          pr-title: "chore: update flake.lock"
           pr-labels: |
             dependencies
             automated

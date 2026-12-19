@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main, v2]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  nixos:
+    name: NixOS (checks, integration tests & verify)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Cache Nix store
+        uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-linux-${{ hashFiles('**/*.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-linux-
+
+      - name: Run pure flake checks (statix, deadnix, nixfmt)
+        run: nix flake check
+
+      - name: Run CLI & template integration tests
+        run: nix run .#test
+
+      - name: Run verify harness (dry build)
+        run: nix run .#verify
+
+  darwin:
+    name: macOS (checks, integration tests & verify)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Cache Nix store
+        uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-darwin-${{ hashFiles('**/*.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-darwin-
+
+      - name: Run pure flake checks
+        run: nix flake check
+
+      - name: Run CLI & template integration tests
+        run: nix run .#test
+
+      - name: Run verify harness (dry build)
+        run: nix run .#verify
