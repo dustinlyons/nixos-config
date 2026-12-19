@@ -1,60 +1,99 @@
-# Agent-Ready Nix Configuration Framework (macOS + NixOS)
+# NixOS & macOS (`nix-darwin`) Starter Framework — Agent-Ready Nix Flakes & Dotfiles
 
 [![CI](https://github.com/dustinlyons/nixos-config/actions/workflows/ci.yml/badge.svg)](https://github.com/dustinlyons/nixos-config/actions/workflows/ci.yml)
+[![License: BSD-3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
-**A clean, forkable Nix Flakes framework for macOS and NixOS—simple enough to edit by hand, engineered for coding agents (Claude Code, Codex, Cursor, Antigravity, and friends) to build and maintain with you.**
-
----
-
-## Why This Exists
-
-Nix is the ideal OS and developer environment for coding agents: it is 100% declarative, atomic, and rollback-safe.
-
-In practice, though, asking a coding agent to build a Nix configuration from an empty folder fails in predictable ways—broken `nix-darwin` + `home-manager` + `nix-homebrew` wiring, forgotten `git add`s, unsafe `switch` calls, and messy layouts.
-
-This repository gives you and your agent a proven foundation out of the box:
-
-- **One single source of truth** — No duplicated starter templates or destructive `sed` placeholder tokens. Fork it, click **"Use this template"**, or run `nix flake init`.
-- **One structured config file (`user.nix`)** — Set your username, git identity, hostnames, NixOS desktop profile, AI dev stack, and secrets toggle in one place.
-- **Built-in agent handbook & skills** — Vendor-neutral [`AGENTS.md`](AGENTS.md) (+ [`CLAUDE.md`](CLAUDE.md)) and 4 bundled skills under [`.agents/skills/`](.agents/skills/) for migrating an existing machine, adding software, upgrading/debugging, and wiring encrypted secrets.
-- **Deterministic verification harness** — `nix run .#verify` checks git tracking, `statix`, `deadnix`, and dry-builds your full system closure without `sudo` or mutating your host; `nix run .#diff` shows an exact `nvd` package diff before switching.
-- **Strict safety rails** — Agents verify and diff before proposing `nix run .#build-switch`, never commit unencrypted secrets, and never run destructive disk/switch commands without confirmation.
-- **Cross-platform, modern defaults** — Supports Apple Silicon macOS (`nix-darwin` + `nix-homebrew`), plus `x86_64` & `aarch64` NixOS (minimal CLI by default, with opt-in Wayland profiles for **KDE Plasma 6**, **GNOME**, **Hyprland**, and **Niri**). *(Intel Macs: pin `nixpkgs` to `nixpkgs-26.05-darwin` since `nixpkgs` 26.11+ dropped `x86_64-darwin`.)*
+**A clean, forkable Nix Flakes starter template for macOS (`nix-darwin`, `nix-homebrew`) and NixOS (`Home Manager`, `disko`, `agenix`)—simple enough to manage by hand, engineered for AI coding agents (Claude Code, Codex, Cursor, Antigravity, and more) to build and maintain your personal Nix configuration safely.**
 
 ---
 
-## Quickstart
+## Table of Contents
+
+- [Why Use an Agent-Ready Nix Flakes Starter Template?](#why-use-an-agent-ready-nix-flakes-starter-template)
+- [Features](#features)
+- [Quickstart: Migrate Your Mac or Linux Machine to Nix](#quickstart-migrate-your-mac-or-linux-machine-to-nix)
+  - [Option 1: Set Up With an AI Coding Agent (Recommended, ~5 min)](#option-1-set-up-with-an-ai-coding-agent-recommended-5-min)
+  - [Option 2: Manual Setup (4 Steps)](#option-2-manual-setup-4-steps)
+- [NixOS Desktop Environments (KDE Plasma 6, GNOME, Hyprland, Niri)](#nixos-desktop-environments-kde-plasma-6-gnome-hyprland-niri)
+- [Declarative macOS Setup (`nix-darwin`, Homebrew Casks & Dock)](#declarative-macos-setup-nix-darwin-homebrew-casks--dock)
+- [AI Coding Toolchain, Secrets (`agenix`) & Bare-Metal NixOS Install (`disko`)](#ai-coding-toolchain-secrets-agenix--bare-metal-nixos-install-disko)
+- [CLI Commands Reference](#cli-commands-reference)
+- [Project Structure](#project-structure)
+- [Frequently Asked Questions (FAQ)](#frequently-asked-questions-faq)
+- [Troubleshooting](#troubleshooting)
+- [Testimonials](#testimonials)
+- [Contributing & Feedback](#contributing--feedback)
+- [License](#license)
+- [Support](#support)
+- [Stars](#stars)
+
+---
+
+## Why Use an Agent-Ready Nix Flakes Starter Template?
+
+Nix is the ideal OS and developer environment for agentic engineering: it is 100% declarative, reproducible, atomic, and rollback-safe.
+
+In practice, asking an AI coding agent to write a NixOS or `nix-darwin` configuration from scratch fails in predictable ways—miswired `home-manager` and `nix-homebrew` modules, untracked flake files, outdated `nixpkgs` options, and unsafe `rebuild switch` calls.
+
+This repository gives you and your coding agent a battle-tested foundation from day one:
+
+- **One single source of truth** — No duplicated starter folders or destructive `sed` placeholder scripts. Click **"Use this template"**, fork the repository, or run `nix flake init -t github:dustinlyons/nixos-config`.
+- **One central config file ([`user.nix`](user.nix))** — Configure your username, git identity, hostnames, NixOS Wayland desktop, AI dev toolchain, and `agenix` secrets toggle in a single declarative file.
+- **Built-in agent invariants & playbooks** — Vendor-neutral [`AGENTS.md`](AGENTS.md) (+ [`CLAUDE.md`](CLAUDE.md)) and 4 bundled agent skills under [`.agents/skills/`](.agents/skills/) for migrating an existing Mac or Linux machine, adding packages/casks, upgrading/debugging flakes, and setting up encrypted secrets.
+- **Deterministic verification harness** — `nix run .#verify` checks git tracking, runs `statix` and `deadnix`, and dry-builds your full OS closure without `sudo` or host mutation. `nix run .#diff` prints an exact `nvd` package diff before switching.
+- **Strict safety rails** — Agents verify and diff before proposing `nix run .#build-switch`, never commit unencrypted secrets, and never run destructive disk or switch commands without explicit confirmation.
+
+---
+
+## Features
+
+- **Cross-Platform Nix Flakes (macOS + NixOS):** Share packages, shell config, git, tmux, vim, direnv, and dotfiles across Apple Silicon macOS (`aarch64-darwin`) and NixOS (`x86_64-linux`, `aarch64-linux`).
+- **Declarative macOS with `nix-darwin` & `nix-homebrew`:** Manage macOS system defaults, Homebrew Casks, Mac App Store apps (`mas`), and an optional declarative Dock.
+- **Built-in Home Manager:** Preconfigured `zsh`, `starship`, `direnv` + `nix-direnv`, `fzf`, `git`, `vim`, `tmux`, and `ssh`—with `backupFileExtension = "hm-bak"` so existing dotfiles are safely backed up.
+- **Selectable NixOS Wayland Desktops:** Minimal CLI/server base by default, with 1-line toggles for **KDE Plasma 6**, **GNOME**, **Hyprland**, and **Niri**.
+- **Opt-in AI Coding Toolchain:** Toggle `features.aiTools = true` in [`user.nix`](user.nix) to include `claude-code`, `codex`, and `opencode` alongside `ripgrep`, `fd`, `jq`, `gh`, `bat`, `eza`, and `direnv`.
+- **Declarative Disks (`disko`) & Secrets (`agenix`):** Bare-metal/VM NixOS partitioning with `disko` and opt-in encrypted secrets with `agenix`.
+- **Auto-Loading Nix Overlays:** Drop any `*.nix` file in [`overlays/`](overlays/), stage it with `git add`, and it applies automatically.
+- **Continuous Integration:** Every commit is verified on both NixOS (`ubuntu-latest`) and macOS (`macos-latest`) runners via GitHub Actions.
+
+---
+
+## Quickstart: Migrate Your Mac or Linux Machine to Nix
 
 ### Prerequisites
 
 Install Nix with flakes enabled:
 - **macOS / Linux:** [Determinate Nix Installer](https://determinate.systems/nix-installer/) *(recommended)* or the [official Nix installer](https://nixos.org/download/) (add `experimental-features = nix-command flakes` to `/etc/nix/nix.conf` if using the official installer).
-- **macOS:** Make sure Xcode Command Line Tools are installed (`xcode-select --install`).
+- **macOS:** Install Xcode Command Line Tools (`xcode-select --install`).
 
 > [!NOTE]
-> If you install Nix on macOS via the **Determinate Systems installer**, set `nix.enable = false;` in [`hosts/darwin/default.nix`](hosts/darwin/default.nix) so `nix-darwin` doesn't conflict with `determinate-nixd`.
+> If you installed Nix on macOS via the **Determinate Systems installer**, set `nix.enable = false;` in [`hosts/darwin/default.nix`](hosts/darwin/default.nix) so `nix-darwin` does not conflict with `determinate-nixd`.
 
 ---
 
-### Path 1: Start With Your Coding Agent (Recommended, ~5 min)
+### Option 1: Set Up With an AI Coding Agent (Recommended, ~5 min)
 
-1. **Create your own repository** using one of:
+Works with **Claude Code**, **OpenAI Codex**, **Cursor**, **Antigravity**, **Gemini CLI**, **OpenCode**, and any agent that reads `AGENTS.md`.
+
+1. **Create your personal Nix repository:**
    - Click **"Use this template"** (or **Fork**) on GitHub and clone it, **or**
-   - Initialize directly via Nix:
+   - Initialize directly via `nix flake init`:
      ```sh
      mkdir -p ~/nixos-config && cd ~/nixos-config
      nix flake init -t github:dustinlyons/nixos-config
      git init && git add .
      ```
 
-2. **Open your coding agent** (Claude Code, Codex, Cursor, Antigravity, etc.) in that folder and prompt:
+2. **Open your coding agent** in that directory and run:
    > *"Read `AGENTS.md` and run the `migrate-machine` skill to audit this machine and configure my personal Nix setup."*
 
-Your agent will inspect your current environment (read-only), propose a clean migration plan for `user.nix`, packages, Homebrew casks, and shell config, run `nix run .#verify` and `nix run .#diff`, and wait for your approval before running `nix run .#build-switch`.
+Your agent will perform a read-only audit of your current environment (Homebrew formulas/casks, shell rc, git identity, CLI tools), propose a clean migration plan, update `user.nix` and modules, run `nix run .#verify` and `nix run .#diff`, and wait for your approval before running `nix run .#build-switch`.
 
 ---
 
-### Path 2: Manual Setup (4 Steps)
+### Option 2: Manual Setup (4 Steps)
+
+Prefer editing by hand? No AI tool is required.
 
 1. **Clone or initialize:**
    ```sh
@@ -76,49 +115,91 @@ Your agent will inspect your current environment (read-only), propose a clean mi
    nix run .#diff
    ```
 
-4. **Apply to your machine:**
+4. **Apply your configuration:**
    ```sh
    nix run .#build-switch
    ```
 
 > [!TIP]
-> Pre-existing dotfiles (like `~/.zshrc`) are backed up automatically with a `.hm-bak` suffix instead of aborting activation.
+> Pre-existing dotfiles (such as `~/.zshrc`) are backed up automatically with a `.hm-bak` suffix instead of aborting Home Manager activation.
 
 ---
 
-## Commands Reference
+## NixOS Desktop Environments (KDE Plasma 6, GNOME, Hyprland, Niri)
 
-All commands are built as self-contained Nix apps in [`lib/mkApps.nix`](lib/mkApps.nix) (always executable—no `chmod +x` needed):
+By default, NixOS installs a clean, minimal CLI/server base (`features.desktop = "none"`). Switch to a full Wayland desktop by editing one line in [`user.nix`](user.nix) (or asking your agent):
 
-| Command | What it does | Mutates system? |
+| `features.desktop` | Desktop / Compositor | Included Stack |
+|---|---|---|
+| `"none"` | Minimal CLI / Server *(default)* | OpenSSH, NetworkManager, Zsh, Docker (opt-in) |
+| `"kde"` | **KDE Plasma 6** (Wayland) | Plasma 6, SDDM (Wayland), PipeWire audio, fonts |
+| `"gnome"` | **GNOME** (Wayland) | GNOME, GDM, PipeWire audio, fonts |
+| `"hyprland"` | **Hyprland** (Wayland tiling WM) | Hyprland, SDDM, Waybar, Wofi, Mako, Alacritty, `grim`, `slurp`, `wl-clipboard` |
+| `"niri"` | **Niri** (Scrollable-tiling Wayland WM) | Niri, SDDM, Waybar, Fuzzel, Mako, Alacritty, `swaylock`, `xwayland-satellite` |
+
+---
+
+## Declarative macOS Setup (`nix-darwin`, Homebrew Casks & Dock)
+
+- **Packages:** Cross-platform CLI tools live in [`modules/shared/packages.nix`](modules/shared/packages.nix); macOS-only `nixpkgs` packages live in [`modules/darwin/packages.nix`](modules/darwin/packages.nix).
+- **GUI Applications:** Add Homebrew Casks in [`modules/darwin/casks.nix`](modules/darwin/casks.nix) and Mac App Store apps (`masApps`) in [`modules/darwin/default.nix`](modules/darwin/default.nix).
+- **macOS Defaults & Dock:** Keyboard repeat, Finder, Trackpad, and Dock settings live in [`modules/darwin/default.nix`](modules/darwin/default.nix). Declarative Dock icon management is opt-in via `hosts.darwin.manageDock = true` in [`user.nix`](user.nix).
+- **Intel Macs (`x86_64-darwin`):** `nixpkgs` 26.11+ dropped `x86_64-darwin`. On Intel Macs, pin `inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";` in [`flake.nix`](flake.nix) and add `"x86_64-darwin"` to `darwinSystems`.
+
+---
+
+## AI Coding Toolchain, Secrets (`agenix`) & Bare-Metal NixOS Install (`disko`)
+
+### AI Coding Toolchain (`features.aiTools`)
+Set `features.aiTools = true;` in [`user.nix`](user.nix) to install `claude-code`, `codex`, and `opencode` via [`modules/shared/packages.nix`](modules/shared/packages.nix). Everyday agent-friendly tools (`direnv` + `nix-direnv`, `ripgrep`, `fd`, `jq`, `gh`, `fzf`, `bat`, `eza`) are installed by default.
+
+### Declarative Encrypted Secrets (`agenix`)
+Set `features.secrets = true;` in [`user.nix`](user.nix), uncomment the `secrets` input in [`flake.nix`](flake.nix), and declare `.age` secrets in [`modules/shared/secrets.nix`](modules/shared/secrets.nix)—or prompt your agent to run the [`setup-secrets`](.agents/skills/setup-secrets/SKILL.md) skill.
+
+### Fresh Bare-Metal / VM NixOS Installation (`disko`)
+1. Boot the latest [NixOS Minimal ISO](https://nixos.org/download/#nixos-iso) (`x86_64` or `aarch64`).
+2. Clone your repo (or initialize via `nix flake init`), run `nix run .#apply` to configure your hostname, username, target disk, and desktop profile, and stage `user.nix`.
+3. Run:
+   ```sh
+   nix run --extra-experimental-features 'nix-command flakes' .#install
+   ```
+   This partitions and formats the configured disk with [`disko`](hosts/nixos/disk-config.nix), runs `nixos-install`, and copies the flake to `/mnt/etc/nixos`.
+
+---
+
+## CLI Commands Reference
+
+All commands are generated via `pkgs.writeShellApplication` in [`lib/mkApps.nix`](lib/mkApps.nix) (always executable—no manual `chmod +x` step):
+
+| Command | Description | Mutates system? |
 |---|---|---|
 | `nix run .#verify` | Checks untracked `.nix` files, runs `statix` + `deadnix`, and dry-builds your OS closure | No |
 | `nix run .#diff` | Dry-builds and shows a package/version diff (`nvd diff`) against `/run/current-system` | No |
 | `nix run .#build` | Dry-builds the OS closure into `./result` | No |
-| `nix run .#build-switch` | Builds, prints diff, and activates the new generation | Yes |
-| `nix run .#apply` | Populates `user.nix` interactively (or via flags: `nix run .#apply -- --help`) | Repo only |
-| `nix run .#rollback` | Rolls back to the previous macOS / NixOS generation | Yes |
-| `nix run .#clean` | Garbage-collects generations older than 14 days (pass e.g. `30d` to customize) & optimizes store | Yes |
-| `nix run .#keys -- create\|check` | Generates or verifies `~/.ssh/id_ed25519` and `~/.ssh/id_ed25519_agenix` | `~/.ssh` only |
+| `nix run .#build-switch` | Builds, previews diff, and activates the new generation | Yes |
+| `nix run .#apply` | Updates `user.nix` interactively or via flags (`nix run .#apply -- --help`) | Repo only |
+| `nix run .#rollback` | Rolls back to the previous macOS or NixOS generation | Yes |
+| `nix run .#clean` | Garbage-collects generations older than 14 days (pass e.g. `30d`) and optimizes store | Yes |
+| `nix run .#keys -- create\|check` | Creates or verifies `~/.ssh/id_ed25519` and `~/.ssh/id_ed25519_agenix` | `~/.ssh` only |
 | `nix run .#install` | Bare-metal / VM NixOS installer using `disko` (NixOS live ISO only) | Destructive |
-| `nix fmt` | Formats all Nix files with `nixfmt` | Repo only |
-| `nix flake check` | Runs pure CI checks (`statix`, `deadnix`) | No |
+| `nix fmt` | Formats all `.nix` files with `nixfmt` | Repo only |
+| `nix flake check` | Runs pure CI checks (`statix`, `deadnix`) and validates flake outputs | No |
 
 ---
 
-## Architecture
+## Project Structure
 
 ```text
 .
-├── AGENTS.md                        # Vendor-neutral agent handbook + safety rails
-├── CLAUDE.md                        # Thin pointer -> AGENTS.md for Claude Code
+├── AGENTS.md                        # Vendor-neutral agent invariants, process & skill index
+├── CLAUDE.md                        # Pointer to AGENTS.md for Claude Code
 ├── .agents/skills/                  # Bundled agent playbooks (SKILL.md)
 │   ├── migrate-machine/             # Audit existing Mac/Linux & migrate to Nix
-│   ├── add-software/                # Add nixpkgs, casks, HM programs, services
-│   ├── upgrade-and-debug/           # Safe flake updates, traces, rollback
+│   ├── add-software/                # Add nixpkgs, Homebrew casks, HM programs, services
+│   ├── upgrade-and-debug/           # Safe flake updates, eval traces, rollback
 │   └── setup-secrets/               # Wire agenix + private nix-secrets safely
 ├── flake.nix                        # Single-source flake (darwin + nixos + apps + checks + template)
-├── user.nix                         # Your identity, hosts, and feature toggles
+├── user.nix                         # Central user, host, and feature configuration
 ├── lib/
 │   ├── mkApps.nix                   # Cross-platform CLI harness (verify, diff, build-switch, ...)
 │   └── mkChecks.nix                 # Pure flake checks (statix, deadnix)
@@ -145,33 +226,22 @@ All commands are built as self-contained Nix apps in [`lib/mkApps.nix`](lib/mkAp
 
 ---
 
-## Optional Features (Toggle in `user.nix`)
+## Frequently Asked Questions (FAQ)
 
-### NixOS Desktop Profiles
-By default, NixOS boots a clean minimal CLI base (`features.desktop = "none"`). Switch to any Wayland desktop by changing one line in [`user.nix`](user.nix):
+### Can I use this without an AI coding agent?
+Yes. Every file is plain, readable Nix with zero framework magic. Use `nix run .#apply`, edit [`user.nix`](user.nix) and [`modules/`](modules/) directly, and run `nix run .#verify` → `nix run .#build-switch`.
 
-| Value | Environment | Includes |
-|---|---|---|
-| `"none"` | Minimal CLI / Server *(default)* | OpenSSH, NetworkManager, Zsh, Docker (opt-in) |
-| `"kde"` | **KDE Plasma 6** (Wayland) | Plasma 6, SDDM (Wayland), PipeWire, fonts |
-| `"gnome"` | **GNOME** (Wayland) | GNOME, GDM, PipeWire, fonts |
-| `"hyprland"` | **Hyprland** (Wayland) | Hyprland, SDDM, Waybar, Wofi, Mako, Alacritty, `grim`/`slurp` |
-| `"niri"` | **Niri** (Scrollable-tiling Wayland) | Niri, SDDM, Waybar, Fuzzel, Mako, Alacritty, `xwayland-satellite` |
+### Which AI coding agents are supported?
+Any coding agent that can read files and run terminal commands—including **Claude Code** (`CLAUDE.md` → `AGENTS.md`), **OpenAI Codex**, **Cursor**, **Antigravity**, **Gemini CLI**, **OpenCode**, and **Windsurf**. All instructions and skills use open, vendor-neutral `AGENTS.md` and `SKILL.md` conventions.
 
-### AI Coding Toolchain
-Set `features.aiTools = true;` in [`user.nix`](user.nix) to install `claude-code`, `codex`, and `opencode` alongside the core packages in [`modules/shared/packages.nix`](modules/shared/packages.nix) (`direnv` + `nix-direnv`, `ripgrep`, `fd`, `jq`, `gh`, `fzf`, `bat`, and `eza` are included by default).
+### How do I migrate my existing macOS Homebrew setup to Nix?
+Initialize the template, open your coding agent, and ask it to run the [`migrate-machine`](.agents/skills/migrate-machine/SKILL.md) skill. It reads `brew list --formula`, `brew list --cask`, and your existing shell/git settings, maps CLI tools to `nixpkgs` and GUI apps to `modules/darwin/casks.nix`, and runs `nix run .#verify` + `nix run .#diff` before touching your system.
 
-### Declarative Secrets (`agenix`)
-Set `features.secrets = true;` in [`user.nix`](user.nix), uncomment the `secrets` input in [`flake.nix`](flake.nix), and declare encrypted `.age` files in [`modules/shared/secrets.nix`](modules/shared/secrets.nix)—or ask your agent to run the [`setup-secrets`](.agents/skills/setup-secrets/SKILL.md) skill.
+### Will this overwrite my `~/.zshrc` or wipe my macOS Dock?
+No. Home Manager automatically backs up conflicting dotfiles with a `.hm-bak` suffix, and declarative macOS Dock management is disabled by default (`hosts.darwin.manageDock = false` in [`user.nix`](user.nix)).
 
-### Fresh Bare-Metal / VM NixOS Install
-1. Boot the latest [NixOS Minimal ISO](https://nixos.org/download/#nixos-iso) (`x86_64` or `aarch64`).
-2. Clone your repo (or initialize the template), run `nix run .#apply` to set your hostname, username, disk, and desktop profile, and commit/stage `user.nix`.
-3. Run:
-   ```sh
-   nix run --extra-experimental-features 'nix-command flakes' .#install
-   ```
-   *(This formats the configured disk with `disko`, installs NixOS, and copies the flake to `/mnt/etc/nixos`.)*
+### Does `nix flake init -t github:dustinlyons/nixos-config#starter` still work?
+Yes. `templates.starter` is kept as a backwards-compatible alias to `templates.default` so older tutorials and bookmarks continue working seamlessly.
 
 ---
 
@@ -179,7 +249,7 @@ Set `features.secrets = true;` in [`user.nix`](user.nix), uncomment the `secrets
 
 - **macOS `Unexpected files in /etc, aborting activation`:** Back up the listed `/etc/*` files with a `.before-nix-darwin` suffix (e.g. `sudo mv /etc/zshrc /etc/zshrc.before-nix-darwin`) and re-run `nix run .#build-switch`.
 - **macOS Sequoia `_nixbld` GID mismatch:** See [Determinate Systems' Sequoia guide](https://determinate.systems/posts/nix-support-for-macos-sequoia/) or [NixOS/nix#10892](https://github.com/NixOS/nix/issues/10892).
-- **Flake ignores a new file:** Run `git add <file>`—Nix flakes only read files tracked by git. `nix run .#verify` checks this automatically.
+- **Flake ignores a newly created file:** Run `git add <file>`—Nix flakes only evaluate files tracked by git. `nix run .#verify` catches this automatically.
 
 ---
 
@@ -200,7 +270,7 @@ Set `features.secrets = true;` in [`user.nix`](user.nix), uncomment the `secrets
 ## Contributing & Feedback
 
 - **Questions & Ideas:** Open a thread in [GitHub Discussions](https://github.com/dustinlyons/nixos-config/discussions).
-- **Pull Requests:** Every contribution now edits one clean codebase at the root—run `nix run .#verify` before opening a PR.
+- **Pull Requests:** Every contribution edits one clean codebase at the root—run `nix run .#verify` before opening a PR.
 
 ## License
 
