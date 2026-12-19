@@ -179,13 +179,73 @@ By default, NixOS installs a clean, minimal CLI/server base (`features.desktop =
 Set `features.secrets = true;` in [`user.nix`](user.nix), uncomment the `secrets` input in [`flake.nix`](flake.nix), and declare `.age` secrets in [`modules/shared/secrets.nix`](modules/shared/secrets.nix), or prompt your agent to run the [`setup-secrets`](.agents/skills/setup-secrets/SKILL.md) skill.
 
 ### Fresh Bare-Metal / VM NixOS Installation (`disko`)
-1. Boot the latest [NixOS Minimal ISO](https://nixos.org/download/#nixos-iso) (`x86_64` or `aarch64`).
-2. Clone your repo (or initialize via `nix flake init`), run `nix run .#apply` to configure your hostname, username, target disk, and desktop profile, and stage `user.nix`.
-3. Run:
+
+Follow these step-by-step instructions to install NixOS from scratch onto a PC or VM:
+
+#### 1. Boot the NixOS Minimal ISO
+Download and burn the latest [NixOS Minimal ISO](https://nixos.org/download/#nixos-iso) to a USB drive (or attach it to a new VM) and boot into the installer:
+- Choose **64-bit Intel/AMD (`x86_64`)** for standard PCs and Intel VMs.
+- Choose **64-bit ARM (`aarch64`)** for Apple Silicon Mac VMs.
+
+> [!IMPORTANT]
+> For Nvidia GPUs, select the `nomodeset` boot option in the installer menu if you encounter a blank screen.
+
+#### 2. Initialize the flake and inspect your disks
+In the live ISO shell, `git` is not preinstalled and flakes are not enabled yet. Open a temporary shell with `git`, initialize your config, and check your target disk name with `lsblk`:
+
+```sh
+nix-shell -p git
+mkdir -p ~/nixos-config && cd ~/nixos-config
+nix --extra-experimental-features 'nix-command flakes' flake init -t github:dustinlyons/nixos-config
+git init && git add .
+lsblk -nd --output NAME,SIZE
+```
+
+*(If you already forked this repo on GitHub, clone your fork instead of running `nix flake init`.)*
+
+#### 3. Configure `user.nix`
+Run the interactive setup script to set your username, git identity, hostname, boot disk (for example `nvme0n1` or `sda`, without `/dev/`), desktop environment, and tools, then stage `user.nix`:
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' run .#apply
+git add user.nix
+```
+
+#### 4. Optional: Setup `agenix` secrets
+If you enabled `features.secrets = true` in `user.nix`, place or generate your SSH keys before installing (`nix --extra-experimental-features 'nix-command flakes' run .#keys -- create` or `check`) and make sure your `secrets` input is uncommented and locked in `flake.nix`.
+
+#### 5. Partition disk and install NixOS
+
+> [!CAUTION]
+> This command uses [`disko`](hosts/nixos/disk-config.nix) to wipe and format the disk configured in `user.nix` (`hosts.nixos.disk`) with a GPT EFI + ext4 layout. Double-check `hosts.nixos.disk` before proceeding.
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' run .#install
+```
+
+The installer will ask you to type `ERASE <disk>` to confirm, format and mount the disk, copy your flake to `/mnt/etc/nixos`, run `nixos-install`, and prompt you to set a `root` password. When it finishes, accept the prompt to reboot (and remove the installation USB/ISO).
+
+#### 6. First boot: set your user password
+Because user passwords are not stored in plaintext in this repository, set your user password on first boot:
+
+1. If you chose a desktop profile (`kde`, `gnome`, `hyprland`, or `niri`) and land on a graphical login screen, press `Ctrl-Alt-F2` (or `Fn-Ctrl-Option-F2` on a Mac) to switch to a terminal session.
+2. Log in as `root` using the password you created during installation.
+3. Set your user password:
    ```sh
-   nix run --extra-experimental-features 'nix-command flakes' .#install
+   passwd <your-username>
    ```
-   This partitions and formats the configured disk with [`disko`](hosts/nixos/disk-config.nix), runs `nixos-install`, and copies the flake to `/mnt/etc/nixos`.
+4. Log out (`exit`), return to the login screen with `Ctrl-Alt-F1` or `Ctrl-Alt-F7` if on a desktop, and log in as your normal user.
+
+#### 7. Next steps after logging in
+Your flake was copied to `/etc/nixos`. Copy it to your home directory (or clone your GitHub fork) so you and your coding agent can edit it without `sudo`:
+
+```sh
+cp -r /etc/nixos ~/nixos-config && cd ~/nixos-config
+sudo chown -R "$USER":users ~/nixos-config
+nix run .#verify
+```
+
+From there, make changes by hand or with your coding agent, verify with `nix run .#verify` and `nix run .#diff`, and apply updates with `nix run .#build-switch`.
 
 ---
 

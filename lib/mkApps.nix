@@ -506,6 +506,8 @@ let
         exit 1
       fi
 
+      ${checkUntrackedNix}
+
       echo "WARNING: This will partition and erase /dev/${userConfig.hosts.nixos.disk} using disko"
       echo "and install NixOS for host '${userConfig.hosts.nixos.hostname}' (user: '${userConfig.username}')."
       read -r -p "Type 'ERASE ${userConfig.hosts.nixos.disk}' to continue: " confirm
@@ -521,13 +523,25 @@ let
       echo "==> Copying flake to /mnt/etc/nixos..."
       sudo mkdir -p /mnt/etc/nixos
       sudo cp -r . /mnt/etc/nixos
+      sudo chown -R root:root /mnt/etc/nixos
       cd /mnt/etc/nixos
 
       echo "==> Running nixos-install --flake .#${system}..."
       sudo nixos-install --flake ".#${system}" "$@"
+      sudo chmod -R 775 /mnt/etc/nixos
 
       echo ""
-      echo "Installation complete. Reboot and log in as '${userConfig.username}'."
+      echo "Installation complete!"
+      echo "Next steps after reboot:"
+      echo "  1. Log in as 'root' (press Ctrl-Alt-F2 at a graphical login screen if needed)."
+      echo "  2. Set your user password: passwd ${userConfig.username}"
+      echo "  3. Log in as '${userConfig.username}'."
+      echo ""
+      read -r -p "Reboot now? (y/N): " reboot_choice
+      case "$reboot_choice" in
+        y|Y|yes|YES) sudo reboot ;;
+        *) echo "Reboot skipped. Run 'sudo reboot' when ready." ;;
+      esac
     '';
   };
 
