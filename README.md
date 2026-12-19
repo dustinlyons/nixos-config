@@ -32,7 +32,6 @@ Check out the quickstart below to get started with your coding agent or by hand!
 - [CLI Commands Reference](#cli-commands-reference)
 - [Project Structure](#project-structure)
 - [Frequently Asked Questions (FAQ)](#frequently-asked-questions-faq)
-- [Troubleshooting](#troubleshooting)
 - [Testimonials](#testimonials)
 - [Contributing & Feedback](#contributing--feedback)
 - [License](#license)
@@ -264,17 +263,6 @@ Initialize the template, open your coding agent, and ask it to run the [`migrate
 ### Will this overwrite my `~/.zshrc` or wipe my macOS Dock?
 No. Home Manager automatically backs up conflicting dotfiles with a `.hm-bak` suffix, and declarative macOS Dock management is disabled by default (`hosts.darwin.manageDock = false` in [`user.nix`](user.nix)).
 
-### Does `nix flake init -t github:dustinlyons/nixos-config#starter` still work?
-Yes. `templates.starter` is kept as a backwards-compatible alias to `templates.default` so older tutorials and bookmarks continue working seamlessly.
-
----
-
-## Troubleshooting
-
-- **macOS `Unexpected files in /etc, aborting activation`:** Back up the listed `/etc/*` files with a `.before-nix-darwin` suffix (e.g. `sudo mv /etc/zshrc /etc/zshrc.before-nix-darwin`) and re-run `nix run .#build-switch`.
-- **macOS Sequoia `_nixbld` GID mismatch:** See [Determinate Systems' Sequoia guide](https://determinate.systems/posts/nix-support-for-macos-sequoia/) or [NixOS/nix#10892](https://github.com/NixOS/nix/issues/10892).
-- **Flake ignores a newly created file:** Run `git add <file>`. Nix flakes only evaluate files tracked by git, and `nix run .#verify` catches this automatically.
-
 ---
 
 ## Testimonials
@@ -305,7 +293,7 @@ Released under the [BSD-3-Clause License](LICENSE).
 
 If this project has been useful, consider supporting it:
 
-<a href="https://www.buymeacoffee.com/dustinlyons1" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" style="height: 41px !important;width: 174px !important;box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;-webkit-box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;" ></a>
+<a href="https://www.buymeacoffee.com/dustinlyons1" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-orange.png" alt="Buy Me A Coffee" height="41" width="174"></a>
 
 I maintain this framework in my spare time. I also build software for music and performing arts schools to manage scheduling, billing, and student records. If you know a teacher or studio owner, feel free to share [Conductly](https://conductly.com).
 
