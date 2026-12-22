@@ -325,9 +325,6 @@ All commands are generated via `pkgs.writeShellApplication` in [`lib/mkApps.nix`
 ### Can I use this without an AI coding agent?
 Yes. Every file is plain, readable Nix with zero framework magic. Use `nix run .#apply`, edit [`user.nix`](user.nix) directly (and [`modules/`](modules/) for system settings), and run `nix run .#verify` -> `nix run .#build-switch`.
 
-### Which AI coding agents are supported?
-Any coding agent that can read files and run terminal commands, including **Claude Code** (`CLAUDE.md` -> `AGENTS.md`), **OpenAI Codex**, **Cursor**, **Antigravity**, **Gemini CLI**, **OpenCode**, and **Windsurf**. All instructions and skills use open, vendor-neutral `AGENTS.md` and `SKILL.md` conventions.
-
 ### How do I migrate my existing macOS Homebrew setup to Nix?
 Initialize the template, open your coding agent, and ask it to run the [`migrate-machine`](.agents/skills/migrate-machine/SKILL.md) skill. It reads `brew list --formula`, `brew list --cask`, and your existing shell/git settings, maps CLI tools to `nixpkgs` and GUI apps to `packages.casks` in `user.nix`, and runs `nix run .#verify` + `nix run .#diff` before touching your system.
 
