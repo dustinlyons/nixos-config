@@ -48,7 +48,7 @@ In practice, asking an AI coding agent to write a NixOS or `nix-darwin` configur
 
 This repository gives you and your coding agent a battle-tested foundation from day one:
 
-- **One single source of truth:** No duplicated starter folders or destructive `sed` placeholder scripts. Click **"Use this template"**, fork the repository, or run `nix flake init -t github:dustinlyons/nixos-config`.
+- **One single source of truth:** Click **"Use this template"**, fork the repository, or run `nix flake init -t github:dustinlyons/nixos-config`.
 - **One central config file ([`user.nix`](user.nix)):** Configure your username, git identity, hostnames, shell, editors, coding agents, terminals, NixOS Wayland desktop, and `agenix` secrets in a single declarative file.
 - **Built-in agent invariants & playbooks:** Vendor-neutral [`AGENTS.md`](AGENTS.md) (+ [`CLAUDE.md`](CLAUDE.md)) and 4 bundled agent skills under [`.agents/skills/`](.agents/skills/) for migrating an existing Mac or Linux machine, adding packages/casks, upgrading/debugging flakes, and setting up encrypted secrets.
 - **Deterministic verification harness:** `nix run .#verify` checks git tracking, runs `statix` and `deadnix`, and dry-builds your full OS closure without `sudo` or host mutation. `nix run .#diff` prints an exact `nvd` package diff before switching.
@@ -91,7 +91,7 @@ Install Nix with flakes enabled:
 
 ### Option 1: Set Up With an AI Coding Agent (Recommended, ~5 min)
 
-Works with **Claude Code**, **OpenAI Codex**, **Cursor**, **Antigravity**, **Gemini CLI**, **OpenCode**, and any agent that reads `AGENTS.md`.
+Works with any agent that reads `AGENTS.md`.
 
 1. **Create your personal Nix repository:**
    - Click **"Use this template"** (or **Fork**) on GitHub and clone it, **or**
