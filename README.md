@@ -345,6 +345,8 @@ No. Home Manager automatically backs up conflicting dotfiles with a `.hm-bak` su
 
 ![Screenshot 2025-01-28 at 1 56 59 PM](https://github.com/user-attachments/assets/14d29d81-53b1-4e0e-b8f7-189677e3a36c)
 
+<img width="683" height="387" alt="image" src="https://github.com/user-attachments/assets/af9e0602-1c99-494d-b60c-1ff56b815300" />
+
 ---
 
 ## Contributing & Feedback
