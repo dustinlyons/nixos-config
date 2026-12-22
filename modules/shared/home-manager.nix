@@ -73,6 +73,21 @@ in
       EDITOR = defaultEditorCmd;
       VISUAL = defaultEditorCmd;
     };
+    # nix-darwin has no Nushell module, so a Nushell login shell needs the Nix paths added here.
+    extraEnv = lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
+      $env.PATH = (
+        $env.PATH
+        | split row (char esep)
+        | prepend [
+            "/etc/profiles/per-user/${userConfig.username}/bin"
+            "/run/current-system/sw/bin"
+            "/nix/var/nix/profiles/default/bin"
+            "/opt/homebrew/bin"
+            "/usr/local/bin"
+          ]
+        | uniq
+      )
+    '';
   };
 
   starship = {

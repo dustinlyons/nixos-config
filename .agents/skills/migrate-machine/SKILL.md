@@ -16,6 +16,8 @@ Inspect the host **without modifying anything**:
    - Username (`whoami`), hostname (`scutil --get LocalHostName` on macOS or `hostname` on Linux)
    - Existing git identity (`git config --get user.name`, `git config --get user.email`)
    - Public SSH keys (`ls ~/.ssh/*.pub`, **never read private key contents**)
+   - **macOS:** whether Determinate Nix is installed (`/usr/local/bin/determinate-nixd` exists)
+   - **Existing NixOS:** `/etc/nixos/hardware-configuration.nix`, plus the current bootloader, `system.stateVersion` and `home.stateVersion`
 2. **Installed software:**
    - **macOS:** `brew list --formula` and `brew list --cask` (if Homebrew is installed), plus `/Applications` listing.
    - **Linux:** check existing desktop environment (`$XDG_CURRENT_DESKTOP`), package manager history if helpful, and common user tools in `$PATH`.
@@ -37,6 +39,8 @@ Present a short, scannable summary to the user before editing files:
 ## Step 3: Apply Changes Cleanly
 
 1. Update `user.nix` (either edit directly or run `nix run .#apply -- --yes ...`).
+   - Set `hosts.darwin.determinateNix = true` if Determinate Nix is installed (`apply` detects it).
+   - **Existing NixOS only:** copy `/etc/nixos/hardware-configuration.nix` to `hosts/nixos/` and stage it. It replaces the `disko` layout, which would otherwise leave the machine unable to boot. Then match the bootloader and `system.stateVersion` in `hosts/nixos/default.nix`, and `home.stateVersion` in `modules/nixos/home-manager.nix`, to the current system.
 2. Add verified `nixpkgs` attribute names to the `packages` lists in `user.nix`. Verify uncertain package names first with:
    ```bash
    nix search nixpkgs <name>

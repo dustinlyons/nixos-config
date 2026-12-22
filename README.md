@@ -77,7 +77,15 @@ Install Nix with flakes enabled:
 - **macOS:** Install Xcode Command Line Tools (`xcode-select --install`).
 
 > [!NOTE]
-> If you installed Nix on macOS via the **Determinate Systems installer**, set `nix.enable = false;` in [`hosts/darwin/default.nix`](hosts/darwin/default.nix) so `nix-darwin` does not conflict with `determinate-nixd`.
+> `nix run .#apply` detects the **Determinate Systems installer** on macOS and sets `hosts.darwin.determinateNix = true` in [`user.nix`](user.nix). If you edit `user.nix` by hand, set it yourself.
+
+> [!IMPORTANT]
+> **Already running NixOS?** Copy your existing hardware config in before you switch, so this repository uses your current disks instead of the `disko` layout:
+> ```sh
+> cp /etc/nixos/hardware-configuration.nix hosts/nixos/
+> git add hosts/nixos/hardware-configuration.nix
+> ```
+> Also match the bootloader and `system.stateVersion` in [`hosts/nixos/default.nix`](hosts/nixos/default.nix) to your current system.
 
 ---
 

@@ -14,8 +14,16 @@ let
     .${userConfig.tools.shell};
 in
 {
+  # A machine that already runs NixOS keeps its own disks: copy its
+  # /etc/nixos/hardware-configuration.nix next to this file and it replaces the disko layout,
+  # which only matches disks formatted by `nix run .#install`.
   imports = [
-    ./disk-config.nix
+    (
+      if builtins.pathExists ./hardware-configuration.nix then
+        ./hardware-configuration.nix
+      else
+        ./disk-config.nix
+    )
     ../../modules/shared
     ../../modules/shared/secrets.nix
     ../../modules/nixos

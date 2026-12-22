@@ -38,6 +38,31 @@ let
     fi
   '';
 
+  # Shared shell snippet: refuse to switch to a config whose boot disks do not exist here.
+  checkBootDisks = ''
+    boot_disks="$(nix --extra-experimental-features 'nix-command flakes' eval --raw \
+      ".#nixosConfigurations.${system}.config.fileSystems" --apply \
+      'fs: builtins.concatStringsSep "\n" (builtins.filter (d: builtins.substring 0 5 d == "/dev/") (map (m: toString ((builtins.getAttr m fs).device or "")) (builtins.filter (m: builtins.hasAttr m fs) [ "/" "/nix" "/boot" ])))')"
+    while IFS= read -r device; do
+      if [ -n "$device" ] && [ ! -e "$device" ]; then
+        echo "ERROR: This configuration boots from $device, which does not exist on this machine." >&2
+        echo "Switching could leave it unable to boot. If NixOS was already installed here, run:" >&2
+        echo "  cp /etc/nixos/hardware-configuration.nix hosts/nixos/" >&2
+        echo "  git add hosts/nixos/hardware-configuration.nix" >&2
+        exit 1
+      fi
+    done <<< "$boot_disks"
+  '';
+
+  # Shared shell snippet: nix-darwin must not manage Nix when Determinate Nix does.
+  checkDeterminate = lib.optionalString (!(userConfig.hosts.darwin.determinateNix or false)) ''
+    if [ -e /usr/local/bin/determinate-nixd ]; then
+      echo "ERROR: Determinate Nix is installed, but user.nix does not say so." >&2
+      echo "Set hosts.darwin.determinateNix = true in user.nix (or run 'nix run .#apply') and try again." >&2
+      exit 1
+    fi
+  '';
+
   mkShellApp =
     {
       name,
@@ -76,10 +101,10 @@ let
       ${checkUntrackedNix}
 
       echo "==> Linting with statix..."
-      statix check .
+      statix check . --ignore hardware-configuration.nix
 
       echo "==> Checking for unused bindings with deadnix..."
-      deadnix --fail .
+      deadnix --fail . --exclude ./hosts/nixos/hardware-configuration.nix
 
       echo "==> Dry-building ${buildTarget}..."
       nix --extra-experimental-features 'nix-command flakes' build --no-link "${buildTarget}"
@@ -130,6 +155,7 @@ let
       if isDarwin then
         ''
           ${checkUntrackedNix}
+          ${checkDeterminate}
           tmpdir="$(mktemp -d)"
           trap 'rm -rf "$tmpdir"' EXIT
 
@@ -151,6 +177,7 @@ let
       else
         ''
           ${checkUntrackedNix}
+          ${checkBootDisks}
           tmpdir="$(mktemp -d)"
           trap 'rm -rf "$tmpdir"' EXIT
 
@@ -237,6 +264,8 @@ let
       secrets="${lib.boolToString userConfig.features.secrets}"
       docker="${lib.boolToString userConfig.features.docker}"
       manage_dock="${lib.boolToString userConfig.hosts.darwin.manageDock}"
+      determinate_nix="${lib.boolToString (userConfig.hosts.darwin.determinateNix or false)}"
+      ssh_keys_nix=${lib.escapeShellArg "[ ${lib.concatMapStringsSep " " lib.strings.escapeNixString (userConfig.sshKeys or [ ])} ]"}
       non_interactive=0
 
       ${lib.optionalString isLinux ''
@@ -250,6 +279,9 @@ let
         detected_host="$(scutil --get LocalHostName 2>/dev/null || hostname -s || true)"
         if [ -n "$detected_host" ]; then
           darwin_host="$detected_host"
+        fi
+        if [ -e /usr/local/bin/determinate-nixd ]; then
+          determinate_nix=true
         fi
       ''}
 
@@ -410,13 +442,15 @@ let
         email = "$email";
 
         # Public SSH keys authorized on NixOS hosts (e.g. "ssh-ed25519 AAAA...").
-        sshKeys = [ ];
+        sshKeys = $ssh_keys_nix;
 
         hosts = {
           darwin = {
             hostname = "$darwin_host";
             system = "$darwin_system";
             manageDock = $manage_dock;
+            # true when Nix was installed with the Determinate installer.
+            determinateNix = $determinate_nix;
           };
 
           nixos = {
@@ -518,6 +552,12 @@ let
 
       ${checkUntrackedNix}
 
+      if [ -e hosts/nixos/hardware-configuration.nix ]; then
+        echo "ERROR: hosts/nixos/hardware-configuration.nix describes an existing installation's disks." >&2
+        echo "Remove it and stage the removal to install with the disko layout." >&2
+        exit 1
+      fi
+
       echo "WARNING: This will partition and erase /dev/${userConfig.hosts.nixos.disk} using disko"
       echo "and install NixOS for host '${userConfig.hosts.nixos.hostname}' (user: '${userConfig.username}')."
       read -r -p "Type 'ERASE ${userConfig.hosts.nixos.disk}' to continue: " confirm
@@ -560,6 +600,7 @@ let
     description = "Run isolated integration tests for templates, apply, verify, and keys";
     runtimeInputs = with pkgs; [
       gnugrep
+      gnused
     ];
     text = ''
       repo_root="$(pwd)"
@@ -600,6 +641,8 @@ let
         git init -q
         git config user.name "Test Runner"
         git config user.email "test@example.com"
+        test_key="ssh-ed25519 AAAATEST alice@example.com"
+        sed -i "s|sshKeys = \[ \];|sshKeys = [ \"$test_key\" ];|" user.nix
         git add -A
 
         nix --extra-experimental-features 'nix-command flakes' run .#apply -- \
@@ -621,6 +664,9 @@ let
         actual_packages="$(nix --extra-experimental-features 'nix-command flakes' eval --json --file user.nix packages.common)"
         actual_casks="$(nix --extra-experimental-features 'nix-command flakes' eval --json --file user.nix packages.casks)"
 
+        actual_keys="$(nix --extra-experimental-features 'nix-command flakes' eval --json --file user.nix sshKeys)"
+
+        [ "$actual_keys" = "[\"$test_key\"]" ] || fail "apply did not preserve sshKeys: $actual_keys"
         [ "$actual_user" = "alice" ] || fail "expected username=alice, got $actual_user"
         [ "$actual_desktop" = "niri" ] || fail "expected desktop=niri, got $actual_desktop"
         [ "$actual_shell" = "fish" ] || fail "expected shell=fish, got $actual_shell"

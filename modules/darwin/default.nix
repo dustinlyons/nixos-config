@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   userConfig,
   ...
@@ -12,6 +13,12 @@ let
       inherit (pkgs) zsh fish nushell;
     }
     .${userConfig.tools.shell};
+  # macOS ships zsh; other shells come from the system profile.
+  loginShell =
+    if userConfig.tools.shell == "zsh" then
+      "/bin/zsh"
+    else
+      "/run/current-system/sw${shellPkg.shellPath}";
 in
 {
   imports = [
@@ -24,6 +31,26 @@ in
     isHidden = false;
     shell = shellPkg;
   };
+
+  environment.shells = [ shellPkg ];
+
+  # nix-darwin only applies `users.users.<name>.shell` to accounts in `users.knownUsers`, and
+  # advises against listing the admin user there because it can delete accounts it knows about.
+  # Set only the login shell instead. With zsh, leave a shell that Nix did not set alone.
+  system.activationScripts.postActivation.text = ''
+    loginUser=/Users/${lib.escapeShellArg user}
+    currentShell="$(dscl . -read "$loginUser" UserShell 2>/dev/null || true)"
+    currentShell="''${currentShell#UserShell: }"
+    if [ "$currentShell" != "${loginShell}" ]; then
+      case "${userConfig.tools.shell}:$currentShell" in
+        zsh:/run/current-system/*|fish:*|nushell:*)
+          echo "setting login shell to ${loginShell}..." >&2
+          dscl . -create "$loginUser" UserShell "${loginShell}" \
+            || echo "warning: could not set the login shell to ${loginShell}" >&2
+          ;;
+      esac
+    fi
+  '';
 
   homebrew = {
     enable = true;

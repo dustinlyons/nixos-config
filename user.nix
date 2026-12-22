@@ -15,6 +15,8 @@
       system = "aarch64-darwin";
       # Set to true to let Nix declaratively manage your macOS Dock entries in modules/darwin/default.nix.
       manageDock = false;
+      # Set to true if Nix was installed with the Determinate installer (`nix run .#apply` detects this).
+      determinateNix = false;
     };
 
     nixos = {

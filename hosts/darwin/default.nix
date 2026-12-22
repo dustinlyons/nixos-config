@@ -17,10 +17,9 @@ in
 
   networking.hostName = userConfig.hosts.darwin.hostname;
 
-  # Note: If you installed Nix via the Determinate Systems installer,
-  # set `nix.enable = false;` so nix-darwin does not conflict with determinate-nixd.
+  # Determinate Nix runs its own daemon (determinate-nixd), so nix-darwin must not manage Nix there.
   nix = {
-    enable = true;
+    enable = !(userConfig.hosts.darwin.determinateNix or false);
     settings = {
       experimental-features = [
         "nix-command"

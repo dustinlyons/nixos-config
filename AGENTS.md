@@ -14,6 +14,7 @@ Guidelines for coding agents working in this Nix Flakes repository (macOS + NixO
 6. **No duplicate wrapped binaries:** Tools configured via Home Manager (`programs.vim`, `programs.neovim`, `programs.emacs`, `programs.helix`, `programs.tmux`, `programs.zellij`, `programs.git`, `programs.fzf`, `programs.starship`, `programs.direnv`, `programs.zoxide`, `programs.atuin`) must not also be installed as raw packages, or `buildEnv` will fail on subpath collisions. `lib/packages.nix` lists them in `homeManagedNames` and skips them when resolving `packages`; selecting one of those names in `user.nix` enables its Home Manager module. Keep that list in sync with `modules/shared/home-manager.nix`, and never add one of those tools to `basePackages`.
 7. **Preserve existing dotfiles:** Home Manager uses `backupFileExtension = "hm-bak"`, and you should still warn the user before taking over an existing customized shell or git config.
 8. **Auto-loading overlays:** Any `*.nix` file dropped in `overlays/` (and staged with `git add`) is loaded automatically. Do not wire overlays manually.
+9. **Existing NixOS installs keep their own disks:** Never switch a machine that was not installed with `nix run .#install` until its `hardware-configuration.nix` is in `hosts/nixos/`. That file replaces the `disko` layout.
 
 ---
 
