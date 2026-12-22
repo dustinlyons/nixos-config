@@ -63,6 +63,20 @@ let
     fi
   '';
 
+  # Prints once per user account, after the first successful switch. Recording that it
+  # was shown comes first, so a failure to record it means no message rather than repeats.
+  starMessage = pkgs.writeShellApplication {
+    name = "star-message";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      marker="$HOME/.local/state/nixos-config/star-message-shown"
+      if [ ! -e "$marker" ] && mkdir -p "$(dirname "$marker")" 2>/dev/null && touch "$marker" 2>/dev/null; then
+        echo ""
+        echo "Enjoying this config? Star it: https://github.com/dustinlyons/nixos-config"
+      fi
+    '';
+  };
+
   mkShellApp =
     {
       name,
@@ -173,6 +187,7 @@ let
           else
             sudo "$tmpdir/result/sw/bin/darwin-rebuild" switch --flake ".#${system}" "$@"
           fi
+          ${lib.getExe starMessage} || true
         ''
       else
         ''
@@ -191,6 +206,7 @@ let
 
           echo "==> Switching NixOS generation..."
           sudo nixos-rebuild switch --flake ".#${system}" "$@"
+          ${lib.getExe starMessage} || true
         '';
   };
 
@@ -597,7 +613,7 @@ let
 
   testApp = mkShellApp {
     name = "test";
-    description = "Run isolated integration tests for templates, apply, verify, and keys";
+    description = "Run isolated integration tests for templates, apply, verify, keys, and the star message";
     runtimeInputs = with pkgs; [
       gnugrep
       gnused
@@ -710,6 +726,18 @@ let
       touch "$fake_home/.ssh/id_ed25519" "$fake_home/.ssh/id_ed25519_agenix"
       HOME="$fake_home" nix --extra-experimental-features 'nix-command flakes' run "$repo_root#keys" -- check >/dev/null
       pass "keys check detects missing and present keys accurately"
+
+      echo "==> 5. Testing the build-switch star message prints only once..."
+      star_home="$tmpdir/star-home"
+      mkdir -p "$star_home"
+      first="$(HOME="$star_home" ${lib.getExe starMessage})"
+      second="$(HOME="$star_home" ${lib.getExe starMessage})"
+      echo "$first" | grep -q "github.com/dustinlyons/nixos-config" || fail "star message did not print the first time"
+      [ -z "$second" ] || fail "star message printed again: $second"
+      touch "$tmpdir/not-a-directory"
+      unwritable="$(HOME="$tmpdir/not-a-directory" ${lib.getExe starMessage})"
+      [ -z "$unwritable" ] || fail "star message printed without recording that it was shown"
+      pass "star message prints once and stays silent when it cannot be recorded"
 
       echo ""
       echo "OK: All integration tests passed."

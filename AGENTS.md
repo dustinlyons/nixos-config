@@ -38,7 +38,7 @@ Only after `nix run .#verify` exits `0` and you have shared the `nix run .#diff`
 
 Other helper commands:
 - `nix flake check`: runs pure checks (`statix`, `deadnix`, `nixfmt`) and validates flake outputs.
-- `nix run .#test`: runs isolated integration tests for templates, `apply`, `verify`, and `keys`.
+- `nix run .#test`: runs isolated integration tests for templates, `apply`, `verify`, `keys`, and the star message.
 - `nix fmt`: formats Nix files with `nixfmt`.
 - `nix run .#apply`: populates `user.nix` interactively or via flags (`nix run .#apply -- --help`).
 
